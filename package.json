@@ -1,0 +1,11 @@
+{
+  "name": "dogent",
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:unit": "node --test tests/bootstrap.test.mjs"
+  }
+}
