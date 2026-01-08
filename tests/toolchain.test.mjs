@@ -33,14 +33,14 @@ test("package scripts expose the stable toolchain interface", () => {
   assert.match(manifest.scripts.lint, /biome lint/);
 });
 
-test("toolchain dependencies use the 2026-01-08 baseline pins", () => {
+test("toolchain dependencies use the current pinned baseline", () => {
   assert.equal(manifest.dependencies?.["jsonc-parser"], "3.3.1");
-  assert.equal(manifest.dependencies?.yaml, "2.8.2");
-  assert.equal(manifest.devDependencies?.typescript, "5.9.3");
-  assert.equal(manifest.devDependencies?.["@types/node"], "22.19.3");
-  assert.equal(manifest.devDependencies?.esbuild, "0.27.2");
-  assert.equal(manifest.devDependencies?.["@biomejs/biome"], "2.3.11");
-  assert.equal(manifest.devDependencies?.["@opencode/plugin"], undefined);
+  assert.equal(manifest.dependencies?.yaml, "2.9.1");
+  assert.equal(manifest.devDependencies?.typescript, "7.1.2");
+  assert.equal(manifest.devDependencies?.["@types/node"], "26.6.12");
+  assert.equal(manifest.devDependencies?.esbuild, "0.28.2");
+  assert.equal(manifest.devDependencies?.["@biomejs/biome"], "2.6.11");
+  assert.equal(manifest.devDependencies?.["@opencode/plugin"], "2.5.1");
   assert.equal(manifest.devDependencies?.eslint, undefined);
   assert.equal(manifest.devDependencies?.prettier, undefined);
 });
