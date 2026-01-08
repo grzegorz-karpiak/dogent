@@ -1,1 +1,6 @@
+# bootstrap.sh backups
 *.backup.*
+
+node_modules/
+dist/
+dist-test/
