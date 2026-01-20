@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "normative-lf",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: approved\nApprovedAt: 2026-12-17T10:00:00Z\nApprovedHash: 0000000000000000000000000000000000000000000000000000000000000000\n## Goal\nImplement.\n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\nImplement.",
+      "sha256": "0d8d37c310ade0c451c37008c93bfd1b83d402c32066b1f9f8f9478441517373"
+    },
+    {
+      "name": "crlf-normalized",
+      "kind": "valid",
+      "input": "# Plan\r\nTask: T-001\r\nStatus: approved\r\nApprovedAt: 2026-12-17T10:00:00Z\r\nApprovedHash: 0000000000000000000000000000000000000000000000000000000000000000\r\n## Goal\r\nImplement.\r\n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\nImplement.",
+      "sha256": "0d8d37c310ade0c451c37008c93bfd1b83d402c32066b1f9f8f9478441517373"
+    },
+    {
+      "name": "multiple-terminal-lf",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: approved\nApprovedAt: 2026-12-17T10:00:00Z\nApprovedHash: 0000000000000000000000000000000000000000000000000000000000000000\n## Goal\nImplement.\n\n\n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\nImplement.",
+      "sha256": "0d8d37c310ade0c451c37008c93bfd1b83d402c32066b1f9f8f9478441517373"
+    },
+    {
+      "name": "final-unterminated-metadata",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: draft",
+      "canonicalText": "# Plan\nTask: T-001",
+      "sha256": "2ad4488c20047403d23f82dcebc912683db6dbe9e641dc54f52b60e003690010"
+    },
+    {
+      "name": "adjacent-blank-lines-preserved",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\n\nStatus: draft\n\n## Goal\nImplement.\n",
+      "canonicalText": "# Plan\nTask: T-001\n\n\n## Goal\nImplement.",
+      "sha256": "a28f5be739c948ac3d755f9db49e5b1ab85bcbeee5ccb1fc05cf4213ee9f88b0"
+    },
+    {
+      "name": "task-id-change",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-042\nStatus: approved\nApprovedAt: 2026-12-17T10:00:00Z\nApprovedHash: 0000000000000000000000000000000000000000000000000000000000000000\n## Goal\nImplement.\n",
+      "canonicalText": "# Plan\nTask: T-042\n## Goal\nImplement.",
+      "sha256": "b21a3553d163f06ad5aefe2c65bd215cf353c4324573d3898d75ae9e79f65b73"
+    },
+    {
+      "name": "content-whitespace-change",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: approved\nApprovedAt: 2026-12-17T10:00:00Z\nApprovedHash: 0000000000000000000000000000000000000000000000000000000000000000\n## Goal\nImplement. \n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\nImplement. ",
+      "sha256": "5481cc927ba7c43ea335859fa78e411832e40c6236bdd1172114599f13278721"
+    },
+    {
+      "name": "lone-cr-not-normalized",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: draft\n## Goal\nImplement\r.\n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\nImplement\r.",
+      "sha256": "983b2b04ed3512053d1c96250469ca0bc81be3deda94cbfb727b897e198be3d0"
+    },
+    {
+      "name": "metadata-in-fence-not-removed",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: draft\n## Goal\n```\nStatus: approved\n```\nImplement.\n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\n```\nStatus: approved\n```\nImplement.",
+      "sha256": "c6910ee4d1eb397582763718e1b9cf1b16339fd1bcc6241a77b45ca50efaba27"
+    },
+    {
+      "name": "metadata-in-section-not-removed",
+      "kind": "valid",
+      "input": "# Plan\nTask: T-001\nStatus: draft\n## Goal\nStatus: approved\nImplement.\n",
+      "canonicalText": "# Plan\nTask: T-001\n## Goal\nStatus: approved\nImplement.",
+      "sha256": "f1d1c980a2719c7a364783df816611d716f33d163be5ce382407f178b0fdca9f"
+    },
+    {
+      "name": "duplicate-metadata",
+      "kind": "invalid",
+      "input": "# Plan\nTask: T-001\nStatus: draft\nStatus: approved\n## Goal\nImplement.\n",
+      "codes": [
+        "PLAN_METADATA_DUPLICATE"
+      ]
+    },
+    {
+      "name": "bom",
+      "kind": "invalid",
+      "input": "﻿# Plan\nTask: T-001\nStatus: approved\nApprovedAt: 2026-12-17T10:00:00Z\nApprovedHash: 0000000000000000000000000000000000000000000000000000000000000000\n## Goal\nImplement.\n",
+      "codes": [
+        "PLAN_BOM"
+      ]
+    },
+    {
+      "name": "malformed-metadata",
+      "kind": "invalid",
+      "input": "# Plan\nTask: T-001\nStatus:draft\n## Goal\nImplement.\n",
+      "codes": [
+        "PLAN_METADATA_INVALID"
+      ]
+    },
+    {
+      "name": "unknown-metadata",
+      "kind": "invalid",
+      "input": "# Plan\nTask: T-001\nOwner: human\n## Goal\nImplement.\n",
+      "codes": [
+        "PLAN_METADATA_UNKNOWN"
+      ]
+    }
+  ]
+}

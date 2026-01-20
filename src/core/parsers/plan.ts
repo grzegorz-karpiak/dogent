@@ -220,16 +220,31 @@ function compareDocumentDiagnostics(a: Diagnostic, b: Diagnostic): number {
   return 0;
 }
 
-/**
- * Parses and structurally validates an active `docs/PLAN.md` (spec §7.3).
- *
- * The parser is pure and line-oriented: it never reads files or throws on
- * malformed input. The shared four-state lexical scanner decides which lines
- * are opaque (fenced code, inline code, HTML comments), and diagnostics keep
- * source line numbers. One-document diagnostics are ordered by line, then code.
- */
-export function parseActivePlan(input: string, options: PlanParseOptions = {}): PlanParseResult {
-  const path = options.path ?? null;
+export const PLAN_MANAGED_METADATA_KEYS = [
+  "Status",
+  "ApprovedAt",
+  "ApprovedHash",
+  "CompletedAt",
+] as const;
+
+export interface PlanPreambleMetadataScan {
+  /**
+   * 1-based source lines of the CLI-managed metadata that the approval hash
+   * removes: `Status`, `ApprovedAt`, `ApprovedHash` and `CompletedAt`.
+   */
+  managedLines: readonly number[];
+  /** Preamble diagnostics: BOM, malformed/duplicate/unknown metadata or stray content. */
+  diagnostics: Diagnostic[];
+}
+
+interface PreambleScan {
+  lines: LineInfo[];
+  firstSectionIndex: number;
+  metadata: Map<string, { value: string; line: number }>;
+  diagnostics: Diagnostic[];
+}
+
+function scanPreamble(input: string, path: string | null): PreambleScan {
   const diagnostics: Diagnostic[] = [];
   const report: Reporter = (code, message, line, remediation, severity = "error") => {
     diagnostics.push({
@@ -250,7 +265,7 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
       1,
       "Save the file as UTF-8 without a BOM.",
     );
-    return { plan: null, diagnostics };
+    return { lines: [], firstSectionIndex: 0, metadata: new Map(), diagnostics };
   }
 
   const scan = scanWorkflowMarkdown(input, { path });
@@ -267,21 +282,6 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
       indented: scanned.indentedCode,
     };
   });
-
-  const first = lines[0];
-  if (
-    first === undefined ||
-    first.opaque ||
-    first.indented ||
-    first.text !== "# Plan"
-  ) {
-    report(
-      "PLAN_TITLE",
-      "document must begin with exactly one '# Plan' title heading",
-      1,
-      "Put '# Plan' on the first line; no other level-one headings are allowed.",
-    );
-  }
 
   let firstSectionIndex = lines.length;
   for (let index = 0; index < lines.length; index += 1) {
@@ -369,6 +369,73 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
       "unexpected content before the first section",
       info.line,
       "Keep only empty lines and metadata between '# Plan' and the first '##' section.",
+    );
+  }
+
+  return { lines, firstSectionIndex, metadata, diagnostics };
+}
+
+/**
+ * Scans the top-level preamble of a PLAN document the same way the PLAN parser
+ * does and returns the CLI-managed metadata lines an approval hash must remove.
+ * Metadata inside fenced code, inline code, HTML comments or after the first
+ * level-two section is never reported.
+ */
+export function scanPlanPreambleMetadata(
+  input: string,
+  options: PlanParseOptions = {},
+): PlanPreambleMetadataScan {
+  const preamble = scanPreamble(input, options.path ?? null);
+  const managedLines = [...preamble.metadata.entries()]
+    .filter(([key]) => (PLAN_MANAGED_METADATA_KEYS as readonly string[]).includes(key))
+    .map(([, entry]) => entry.line)
+    .sort((a, b) => a - b);
+  return {
+    managedLines,
+    diagnostics: [...preamble.diagnostics].sort(compareDocumentDiagnostics),
+  };
+}
+
+/**
+ * Parses and structurally validates an active `docs/PLAN.md` (spec §7.3).
+ *
+ * The parser is pure and line-oriented: it never reads files or throws on
+ * malformed input. The shared four-state lexical scanner decides which lines
+ * are opaque (fenced code, inline code, HTML comments), and diagnostics keep
+ * source line numbers. One-document diagnostics are ordered by line, then code.
+ */
+export function parseActivePlan(input: string, options: PlanParseOptions = {}): PlanParseResult {
+  const path = options.path ?? null;
+  const preamble = scanPreamble(input, path);
+  const diagnostics = preamble.diagnostics;
+  if (diagnostics.some((diagnostic) => diagnostic.code === "PLAN_BOM")) {
+    return { plan: null, diagnostics };
+  }
+  const { lines, firstSectionIndex, metadata } = preamble;
+  const report: Reporter = (code, message, line, remediation, severity = "error") => {
+    diagnostics.push({
+      code,
+      category: "workflow",
+      severity,
+      message,
+      remediation,
+      path,
+      line,
+    });
+  };
+
+  const first = lines[0];
+  if (
+    first === undefined ||
+    first.opaque ||
+    first.indented ||
+    first.text !== "# Plan"
+  ) {
+    report(
+      "PLAN_TITLE",
+      "document must begin with exactly one '# Plan' title heading",
+      1,
+      "Put '# Plan' on the first line; no other level-one headings are allowed.",
     );
   }
 

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   PLAN_DIAGNOSTIC_CODES,
   parseActivePlan,
+  scanPlanPreambleMetadata,
   type ParsedPlan,
   type PlanParseResult,
 } from "../../../../src/core/parsers/plan.js";
@@ -73,6 +74,45 @@ function expectError(result: PlanParseResult, code: string): void {
   assert.equal(result.plan, null, `expected plan null for ${code}, got ${codes(result)}`);
   assert.ok(codes(result).includes(code), `expected ${code}, got ${codes(result)}`);
 }
+
+test("scanPlanPreambleMetadata returns the managed metadata lines in source order", () => {
+  const scan = scanPlanPreambleMetadata(buildPlan({}, APPROVED_METADATA));
+  // "# Plan", blank, Task, Status, ApprovedAt, ApprovedHash.
+  assert.deepEqual(scan.managedLines, [4, 5, 6]);
+  assert.deepEqual(scan.diagnostics, []);
+});
+
+test("scanPlanPreambleMetadata ignores opaque and post-section metadata", () => {
+  const scan = scanPlanPreambleMetadata(
+    buildPlan(
+      {
+        Context:
+          "- Sources: spec.\n```\nStatus: approved\n```\n<!-- ApprovedAt: 2026-12-18T10:00:00Z -->\nTask: T-999",
+      },
+      "Task: T-001",
+    ),
+  );
+  assert.deepEqual(scan.managedLines, []);
+  assert.deepEqual(scan.diagnostics, []);
+});
+
+test("scanPlanPreambleMetadata reports duplicate managed metadata once", () => {
+  const scan = scanPlanPreambleMetadata(buildPlan({}, "Task: T-001\nStatus: draft\nStatus: approved"));
+  assert.deepEqual(scan.managedLines, [4]);
+  assert.deepEqual(
+    scan.diagnostics.map((diagnostic) => diagnostic.code),
+    ["PLAN_METADATA_DUPLICATE"],
+  );
+});
+
+test("scanPlanPreambleMetadata rejects a BOM before reporting metadata", () => {
+  const scan = scanPlanPreambleMetadata(`\uFEFF${VALID_PLAN}`);
+  assert.deepEqual(scan.managedLines, []);
+  assert.deepEqual(
+    scan.diagnostics.map((diagnostic) => diagnostic.code),
+    ["PLAN_BOM"],
+  );
+});
 
 test("exposes the closed PLAN diagnostic code list", () => {
   assert.deepEqual(PLAN_DIAGNOSTIC_CODES, [
