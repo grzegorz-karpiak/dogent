@@ -5,6 +5,10 @@ export const PLAN_STATUSES = ["draft", "approved", "in-progress"] as const;
 
 export type PlanStatus = (typeof PLAN_STATUSES)[number];
 
+export type PlanDocumentVariant = "active" | "archived";
+
+export type PlanDocumentStatus = PlanStatus | "done";
+
 export const PLAN_DIAGNOSTIC_CODES = [
   "PLAN_BOM",
   "PLAN_TITLE",
@@ -83,6 +87,32 @@ export interface ParsedPlan {
   openQuestions: readonly string[];
 }
 
+export interface PlanDocumentMetadata {
+  task: string;
+  status: PlanDocumentStatus;
+  approvedAt: string | null;
+  approvedHash: string | null;
+  completedAt: string | null;
+}
+
+export interface PlanMetadataLines {
+  task: number | null;
+  approvedAt: number | null;
+  approvedHash: number | null;
+  completedAt: number | null;
+}
+
+export interface ParsedPlanDocument {
+  metadata: PlanDocumentMetadata;
+  metadataLines: PlanMetadataLines;
+  sections: readonly { name: PlanSectionName; line: number }[];
+  criteria: readonly PlanCriterion[];
+  scope: { in: string; out: string } | null;
+  steps: readonly string[];
+  verification: PlanVerification | null;
+  openQuestions: readonly string[];
+}
+
 export interface PlanParseOptions {
   /** Project-relative document path attached to every diagnostic. */
   path?: string | null;
@@ -92,6 +122,12 @@ export interface PlanParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   plan: ParsedPlan | null;
   /** Deterministic order: source line, then code (spec §7.3/§7.5). */
+  diagnostics: Diagnostic[];
+}
+
+export interface PlanDocumentParseResult {
+  /** Present only when no error-severity diagnostic was emitted. */
+  document: ParsedPlanDocument | null;
   diagnostics: Diagnostic[];
 }
 
@@ -397,19 +433,23 @@ export function scanPlanPreambleMetadata(
 }
 
 /**
- * Parses and structurally validates an active `docs/PLAN.md` (spec §7.3).
+ * Shared PLAN grammar engine for active and archived documents (spec §7.3).
  *
  * The parser is pure and line-oriented: it never reads files or throws on
  * malformed input. The shared four-state lexical scanner decides which lines
  * are opaque (fenced code, inline code, HTML comments), and diagnostics keep
  * source line numbers. One-document diagnostics are ordered by line, then code.
  */
-export function parseActivePlan(input: string, options: PlanParseOptions = {}): PlanParseResult {
+export function parsePlanDocument(
+  input: string,
+  variant: PlanDocumentVariant,
+  options: PlanParseOptions = {},
+): PlanDocumentParseResult {
   const path = options.path ?? null;
   const preamble = scanPreamble(input, path);
   const diagnostics = preamble.diagnostics;
   if (diagnostics.some((diagnostic) => diagnostic.code === "PLAN_BOM")) {
-    return { plan: null, diagnostics };
+    return { document: null, diagnostics };
   }
   const { lines, firstSectionIndex, metadata } = preamble;
   const report: Reporter = (code, message, line, remediation, severity = "error") => {
@@ -461,7 +501,21 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
   if (statusEntry === undefined) {
     report("PLAN_METADATA_MISSING", "missing required 'Status:' metadata", 1, "Add one 'Status:' line.");
   } else if (isPlaceholder(statusEntry.value)) {
-    report("PLAN_PLACEHOLDER", "'Status:' is still a placeholder", statusEntry.line, "Use draft, approved or in-progress.");
+    report(
+      "PLAN_PLACEHOLDER",
+      "'Status:' is still a placeholder",
+      statusEntry.line,
+      variant === "archived" ? "Use done." : "Use draft, approved or in-progress.",
+    );
+  } else if (variant === "archived") {
+    if (statusEntry.value !== "done") {
+      report(
+        "PLAN_METADATA_INVALID",
+        `'Status:' value '${statusEntry.value}' is not 'done'`,
+        statusEntry.line,
+        "Use 'Status: done' for an archived PLAN.",
+      );
+    }
   } else if (!isPlanStatus(statusEntry.value)) {
     report(
       "PLAN_METADATA_INVALID",
@@ -471,13 +525,31 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
     );
   }
 
-  if (completedAtEntry !== undefined) {
-    report(
-      "PLAN_METADATA_STATE",
-      "'CompletedAt:' is forbidden in an active PLAN",
-      completedAtEntry.line,
-      "Remove it; it belongs to an archived PLAN only.",
-    );
+  if (variant === "active") {
+    if (completedAtEntry !== undefined) {
+      report(
+        "PLAN_METADATA_STATE",
+        "'CompletedAt:' is forbidden in an active PLAN",
+        completedAtEntry.line,
+        "Remove it; it belongs to an archived PLAN only.",
+      );
+    }
+  } else if (completedAtEntry !== undefined) {
+    if (isPlaceholder(completedAtEntry.value)) {
+      report(
+        "PLAN_PLACEHOLDER",
+        "'CompletedAt:' is still a placeholder",
+        completedAtEntry.line,
+        "Use the real archive timestamp.",
+      );
+    } else if (!isValidTimestamp(completedAtEntry.value)) {
+      report(
+        "PLAN_METADATA_INVALID",
+        `'CompletedAt:' value '${completedAtEntry.value}' is not an RFC 3339 date-time with timezone`,
+        completedAtEntry.line,
+        "Use a value like '2026-12-18T10:00:00Z'.",
+      );
+    }
   }
 
   if (approvedAtEntry !== undefined) {
@@ -506,8 +578,30 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
     }
   }
 
-  const status = statusEntry !== undefined && isPlanStatus(statusEntry.value) ? statusEntry.value : null;
-  if (status === "draft") {
+  const status: PlanDocumentStatus | null =
+    variant === "archived"
+      ? statusEntry?.value === "done"
+        ? "done"
+        : null
+      : statusEntry !== undefined && isPlanStatus(statusEntry.value)
+        ? statusEntry.value
+        : null;
+  if (variant === "archived") {
+    for (const [key, entry] of [
+      ["ApprovedAt", approvedAtEntry],
+      ["ApprovedHash", approvedHashEntry],
+      ["CompletedAt", completedAtEntry],
+    ] as const) {
+      if (entry === undefined) {
+        report(
+          "PLAN_METADATA_STATE",
+          `'${key}:' is required for an archived PLAN`,
+          1,
+          "Restore the completed archived PLAN metadata.",
+        );
+      }
+    }
+  } else if (status === "draft") {
     for (const [key, entry] of [
       ["ApprovedAt", approvedAtEntry],
       ["ApprovedHash", approvedHashEntry],
@@ -992,7 +1086,7 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
   const parseOpenQuestions = (block: SectionBlock): void => {
     const questions = parseNoneable(block, true);
     if (questions.length > 0) {
-      const blocking = status === "approved" || status === "in-progress";
+      const blocking = variant === "archived" || status === "approved" || status === "in-progress";
       report(
         "PLAN_OPEN_QUESTIONS",
         "open questions must be resolved before approval",
@@ -1039,12 +1133,19 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
     }
   }
 
-  const plan: ParsedPlan = {
+  const document: ParsedPlanDocument = {
     metadata: {
       task: taskEntry?.value ?? "",
-      status: status ?? "draft",
+      status: status ?? (variant === "archived" ? "done" : "draft"),
       approvedAt: approvedAtEntry?.value ?? null,
       approvedHash: approvedHashEntry?.value ?? null,
+      completedAt: completedAtEntry?.value ?? null,
+    },
+    metadataLines: {
+      task: taskEntry?.line ?? null,
+      approvedAt: approvedAtEntry?.line ?? null,
+      approvedHash: approvedHashEntry?.line ?? null,
+      completedAt: completedAtEntry?.line ?? null,
     },
     sections: ordered.map((block) => ({ name: block.name as PlanSectionName, line: block.line })),
     criteria,
@@ -1056,7 +1157,33 @@ export function parseActivePlan(input: string, options: PlanParseOptions = {}): 
 
   const hasErrors = diagnostics.some((diagnostic) => diagnostic.severity === "error");
   return {
-    plan: hasErrors ? null : plan,
+    document: hasErrors ? null : document,
     diagnostics: [...diagnostics].sort(compareDocumentDiagnostics),
   };
+}
+
+/**
+ * Parses and structurally validates an active `docs/PLAN.md` (spec §7.3).
+ */
+export function parseActivePlan(input: string, options: PlanParseOptions = {}): PlanParseResult {
+  const result = parsePlanDocument(input, "active", options);
+  const document = result.document;
+  if (document === null) {
+    return { plan: null, diagnostics: result.diagnostics };
+  }
+  const plan: ParsedPlan = {
+    metadata: {
+      task: document.metadata.task,
+      status: document.metadata.status as PlanStatus,
+      approvedAt: document.metadata.approvedAt,
+      approvedHash: document.metadata.approvedHash,
+    },
+    sections: document.sections,
+    criteria: document.criteria,
+    scope: document.scope,
+    steps: document.steps,
+    verification: document.verification,
+    openQuestions: document.openQuestions,
+  };
+  return { plan, diagnostics: result.diagnostics };
 }
