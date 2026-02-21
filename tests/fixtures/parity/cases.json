@@ -1,0 +1,421 @@
+{
+  "version": 1,
+  "description": "Shared validation core parity corpus for CLI and plugin adapters (spec §7.5, §9.1).",
+  "cases": [
+    {
+      "name": "valid-full-installation",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": true,
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "valid-agents-md-only-ignores-agents-and-skills-inputs",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": false\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {},\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "user-owned garbage without markers\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": null,
+        "projectSkills": {
+          "entries": [
+            {
+              "name": "dogent-reserved",
+              "kind": "directory",
+              "skillMd": "not used"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": true,
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "valid-terminal-project",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: done\nOutcome: Delivered the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: complete\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": true,
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "invalid-target-set-config-lock-mismatch",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "TARGET_SET_CHANGED_REINSTALL_REQUIRED",
+            "category": "configuration",
+            "severity": "error",
+            "path": "dogent.config.json",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-opencode-config-path-mismatch",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"config/opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"../.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": null
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "OPENCODE_CONFIG_PATH_MISMATCH",
+            "category": "configuration",
+            "severity": "error",
+            "path": "dogent.config.json",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-roadmap-backlog-stage-mismatch",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M2\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "ROADMAP_BACKLOG_STAGE_MISMATCH",
+            "category": "workflow",
+            "severity": "error",
+            "path": "docs/BACKLOG.md",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-terminal-backlog-must-be-complete-and-empty",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: done\nOutcome: Delivered the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n- [ ] [T-001] Remaining task | Files: src/a.ts | Test: npm test\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "ROADMAP_TERMINAL_BACKLOG_REQUIRED",
+            "category": "workflow",
+            "severity": "error",
+            "path": "docs/BACKLOG.md",
+            "line": null
+          },
+          {
+            "code": "ROADMAP_TERMINAL_BACKLOG_TASKS",
+            "category": "workflow",
+            "severity": "error",
+            "path": "docs/BACKLOG.md",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-terminal-backlog-with-active-plan",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: done\nOutcome: Delivered the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: complete\n\n",
+        "activePlan": "# Plan\n\nTask: T-001\nStatus: draft\n\n## Context\n- Sources: docs/initial/IMPLEMENTATION_SPEC.md §7.3.\n\n## Goal\nModel the workflow state machine.\n\n## Approach\n- Selected approach: pure transitions over shared parsers.\n\n## Acceptance Criteria\n- [AC-1] State transitions are deterministic.\n\n## Scope\n- In: src/core/state-machine.ts.\n- Out: filesystem writes.\n\n## Steps\n1. Evaluate the state.\n2. Apply the transition.\n\n## Verification\nCommand: npm run test:unit -- dist-test/tests/unit/core/validation.test.js\nExpected: exit code 0.\nCriterion checks:\n- AC-1: unit test asserts deterministic transitions.\n\n## Definition of Done\n- Tests pass.\n\n## Assumptions\n- None.\n\n## Risks\n- None.\n\n## Open questions\n",
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "WORKFLOW_TASK_NOT_QUEUE_HEAD",
+            "category": "workflow",
+            "severity": "error",
+            "path": "docs/BACKLOG.md",
+            "line": null
+          },
+          {
+            "code": "ROADMAP_TERMINAL_ACTIVE_PLAN",
+            "category": "workflow",
+            "severity": "error",
+            "path": "docs/PLAN.md",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-managed-agents-block-missing",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# User file without markers\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "MANAGED_BLOCK_MISSING",
+            "category": "managed-assets",
+            "severity": "error",
+            "path": "AGENTS.md",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-opencode-plugin-registration-drift",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \".opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "OPENCODE_CONFIG_PLUGIN_DRIFT",
+            "category": "configuration",
+            "severity": "error",
+            "path": "opencode.jsonc",
+            "line": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-reserved-project-skill-id",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n",
+        "projectSkills": {
+          "entries": [
+            {
+              "name": "dogent-reserved",
+              "kind": "directory",
+              "skillMd": "unused"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "PROJECT_SKILL_RESERVED_NAMESPACE",
+            "category": "project-skills",
+            "severity": "error",
+            "path": ".opencode/skills/dogent-reserved",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-diagnostics-are-sorted-canonically",
+      "input": {
+        "config": "{\n  \"version\": 1,\n  \"workflow\": {\n    \"mode\": \"staged\",\n    \"gate\": {\n      \"enabled\": true\n    },\n    \"verificationTimeoutMs\": 60000\n  },\n  \"agents\": {\n    \"targets\": [\n      \"opencode\",\n      \"agents-md\"\n    ]\n  },\n  \"opencode\": {\n    \"config\": \"opencode.jsonc\"\n  },\n  \"skills\": {\n    \"preset\": \"curated\"\n  },\n  \"guard\": {\n    \"enabled\": false,\n    \"auditLog\": false\n  }\n}\n",
+        "lock": "{\n  \"lockfileVersion\": 1,\n  \"packageVersion\": \"0.0.0\",\n  \"configVersion\": 1,\n  \"targets\": [\n    \"opencode\",\n    \"agents-md\"\n  ],\n  \"artifacts\": [],\n  \"managedBlocks\": [\n    {\n      \"path\": \"AGENTS.md\",\n      \"id\": \"dogent\",\n      \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n    },\n    {\n      \"path\": \".gitignore\",\n      \"id\": \"dogent-gitignore\",\n      \"sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"\n    }\n  ],\n  \"managedConfigEntries\": [\n    {\n      \"path\": \"opencode.jsonc\",\n      \"kind\": \"plugin-registration\",\n      \"value\": \"./.opencode/dogent/plugin\"\n    }\n  ],\n  \"orphanedArtifacts\": []\n}\n",
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n\n# Extra\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n",
+        "projectSkills": {
+          "entries": [
+            {
+              "name": "dogent-reserved",
+              "kind": "directory",
+              "skillMd": "unused"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "ROADMAP_TITLE",
+            "category": "workflow",
+            "severity": "error",
+            "path": "docs/ROADMAP.md",
+            "line": 9
+          },
+          {
+            "code": "MANAGED_BLOCK_MISSING",
+            "category": "managed-assets",
+            "severity": "error",
+            "path": ".gitignore",
+            "line": null
+          },
+          {
+            "code": "PROJECT_SKILL_RESERVED_NAMESPACE",
+            "category": "project-skills",
+            "severity": "error",
+            "path": ".opencode/skills/dogent-reserved",
+            "line": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid-missing-config-and-lock",
+      "input": {
+        "config": null,
+        "lock": null,
+        "roadmap": "# Roadmap\n\n## M1 — First milestone\nStatus: in-progress\nOutcome: Deliver the first milestone.\nExit criteria:\n- First milestone works.\n",
+        "backlog": "# Backlog\n\nStage: M1\n\n",
+        "activePlan": null,
+        "approvals": "{\"version\":1,\"approvals\":{}}\n",
+        "archives": [],
+        "managedBlocks": {
+          "agentsMd": "# Project\n\n<!-- dogent:begin -->\n## Dōgent\nFollow the workflow.\n<!-- dogent:end -->\n",
+          "gitignore": "node_modules/\n\n# dogent:begin\n.dogent/\n# dogent:end\n"
+        },
+        "opencodeConfig": "{\n  \"plugins\": [\"./.opencode/dogent/plugin\"]\n}\n"
+      },
+      "expected": {
+        "valid": false,
+        "diagnostics": [
+          {
+            "code": "INCOMPLETE_OR_INVALID_INSTALLATION",
+            "category": "installation",
+            "severity": "error",
+            "path": "dogent.config.json",
+            "line": null
+          },
+          {
+            "code": "INCOMPLETE_OR_INVALID_INSTALLATION",
+            "category": "installation",
+            "severity": "error",
+            "path": "dogent.lock.json",
+            "line": null
+          }
+        ]
+      }
+    }
+  ]
+}
