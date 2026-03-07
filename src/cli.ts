@@ -20,7 +20,11 @@ import {
   type CommonResponse,
   type ExitCode,
 } from "./cli/response.js";
+import { createCheckCommand } from "./commands/check.js";
+import { createDoctorCommand } from "./commands/doctor.js";
 import { createInitCommand } from "./commands/init.js";
+import { createRecoverCommand } from "./commands/recover.js";
+import { createStatusCommand } from "./commands/status.js";
 import { createSyncCommand } from "./commands/sync.js";
 
 const CONFIG_PATH = "dogent.config.json";
@@ -104,6 +108,10 @@ export type CommandRegistry = readonly CommandRegistration[];
 export const DEFAULT_COMMAND_REGISTRY: CommandRegistry = [
   createInitCommand(),
   createSyncCommand(),
+  createCheckCommand(),
+  createDoctorCommand(),
+  createStatusCommand(),
+  createRecoverCommand(),
 ];
 
 export interface CliRunOptions {
