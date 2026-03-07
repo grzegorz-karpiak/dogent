@@ -20,6 +20,7 @@ import {
   type CommonResponse,
   type ExitCode,
 } from "./cli/response.js";
+import { createInitCommand } from "./commands/init.js";
 
 const CONFIG_PATH = "dogent.config.json";
 const LOCK_PATH = "dogent.lock.json";
@@ -99,7 +100,9 @@ export interface CommandRegistration {
 
 export type CommandRegistry = readonly CommandRegistration[];
 
-export const DEFAULT_COMMAND_REGISTRY: CommandRegistry = [];
+export const DEFAULT_COMMAND_REGISTRY: CommandRegistry = [
+  createInitCommand(),
+];
 
 export interface CliRunOptions {
   cwd?: string;

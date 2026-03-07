@@ -1,0 +1,6 @@
+# dogent:begin
+/.dogent/backups/
+/.dogent/transactions/
+/.dogent/cli.lock
+/.dogent/audit.log
+# dogent:end
