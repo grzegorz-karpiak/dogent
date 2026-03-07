@@ -2,6 +2,7 @@ import { parseBacklog } from "../parsers/backlog.js";
 import type {
   PlanDocumentStatus,
 } from "../parsers/plan.js";
+import type { RoadmapStatus } from "../parsers/roadmap.js";
 
 export type BacklogTaskStatusName = "todo" | "in-progress" | "blocked" | "done";
 
@@ -186,4 +187,46 @@ export function serializeBacklogTaskStatus(
   }
   lines[index] = `${match[1]}${TASK_STATUS_TOKEN[status]}${match[3]}${line.slice(match[0].length)}`;
   return joinLines(lines, finalNewline);
+}
+
+/**
+ * Rewrites the `Status:` line of each named ROADMAP stage while preserving all
+ * other content; CRLF is normalized to LF. The caller has already parsed the
+ * ROADMAP, so every requested stage must exist with exactly one Status line.
+ */
+export function serializeRoadmapStageStatus(
+  source: string,
+  changes: ReadonlyMap<string, RoadmapStatus>,
+): string {
+  const { lines, finalNewline } = splitLines(source);
+  const remaining = new Map(changes);
+  let current: string | null = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const heading = /^##[ \t]+([A-Za-z][A-Za-z0-9_-]*)[ \t]+—[ \t]/.exec(
+      lines[index],
+    );
+    if (heading !== null) {
+      current = heading[1];
+      continue;
+    }
+    if (current === null || !remaining.has(current)) continue;
+    const status = /^(Status:[ \t]*)(.*)$/.exec(lines[index]);
+    if (status === null) continue;
+    lines[index] = `${status[1]}${remaining.get(current)}`;
+    remaining.delete(current);
+  }
+  if (remaining.size > 0) {
+    throw new Error(
+      `stage(s) without a Status line: ${[...remaining.keys()].join(", ")}`,
+    );
+  }
+  return joinLines(lines, finalNewline);
+}
+
+/**
+ * Writes the empty BACKLOG starter for a stage transition: `Stage: <ID>` for a
+ * successor or the terminal `Stage: complete` sentinel.
+ */
+export function serializeBacklogStageStarter(stageId: string | null): string {
+  return `# Backlog\n\nStage: ${stageId ?? "complete"}\n`;
 }

@@ -23,7 +23,13 @@ import {
 import { createCheckCommand } from "./commands/check.js";
 import { createDoctorCommand } from "./commands/doctor.js";
 import { createInitCommand } from "./commands/init.js";
+import { createPlanApproveCommand } from "./commands/plan-approve.js";
+import { createPlanDiscardCommand } from "./commands/plan-discard.js";
+import { createPlanReviseCommand } from "./commands/plan-revise.js";
+import { createPlanStartCommand } from "./commands/plan-start.js";
 import { createRecoverCommand } from "./commands/recover.js";
+import { createStageNextCommand } from "./commands/stage-next.js";
+import { createTaskDoneCommand } from "./commands/task-done.js";
 import { createStatusCommand } from "./commands/status.js";
 import { createSyncCommand } from "./commands/sync.js";
 
@@ -112,6 +118,12 @@ export const DEFAULT_COMMAND_REGISTRY: CommandRegistry = [
   createDoctorCommand(),
   createStatusCommand(),
   createRecoverCommand(),
+  createPlanApproveCommand(),
+  createPlanReviseCommand(),
+  createPlanDiscardCommand(),
+  createPlanStartCommand(),
+  createTaskDoneCommand(),
+  createStageNextCommand(),
 ];
 
 export interface CliRunOptions {

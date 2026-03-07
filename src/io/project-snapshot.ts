@@ -7,7 +7,8 @@ import { parseConfig } from "../core/parsers/config.js";
 import type { ConfigTarget, ParsedConfig } from "../core/parsers/config.js";
 import type { ProjectSkillDirectoryEntry, ProjectSkillSupportingFile, ProjectSkillsSnapshot } from "../core/parsers/project-skills.js";
 import { normalizeProjectPath } from "../core/paths.js";
-import { canonicalTextHash } from "./manifest.js";
+import { canonicalTextHash, sha256Hex } from "./manifest.js";
+import type { Lockfile } from "../core/parsers/lock.js";
 import { resolveContainedPath, readFileSafe, type FsResult } from "./fs-safe.js";
 import { inspectCliLock, type LockState } from "./lock.js";
 import { inspectPendingTransactions } from "./transaction.js";
@@ -679,4 +680,159 @@ export function probeRecovery(
     inspectFailed,
     diagnostics: sortDiagnostics(diagnostics),
   };
+}
+
+/** One integrity input: path, existence and content hash (spec §9.12). */
+export interface IntegrityInput {
+  path: string;
+  exists: boolean;
+  sha256: string | null;
+}
+
+export interface IntegritySnapshot {
+  inputs: IntegrityInput[];
+}
+
+export interface IntegrityComparison {
+  unchanged: boolean;
+  changedPaths: string[];
+}
+
+function hashIntegrityFile(
+  root: string,
+  relativePath: string,
+  inputs: Map<string, IntegrityInput>,
+): Diagnostic[] {
+  if (inputs.has(relativePath)) return [];
+  const read = readFileSafe(root, relativePath);
+  if (!read.ok) {
+    const code = read.diagnostics[0]?.code;
+    if (code === "FS_NOT_FOUND") {
+      inputs.set(relativePath, { path: relativePath, exists: false, sha256: null });
+      return [];
+    }
+    if (code === "FS_NOT_REGULAR_FILE") {
+      inputs.set(relativePath, { path: relativePath, exists: true, sha256: null });
+      return read.diagnostics;
+    }
+    return read.diagnostics;
+  }
+  inputs.set(relativePath, {
+    path: relativePath,
+    exists: true,
+    sha256: sha256Hex(read.value),
+  });
+  return [];
+}
+
+function hashArchiveInputs(
+  root: string,
+  inputs: Map<string, IntegrityInput>,
+): Diagnostic[] {
+  const resolved = resolveContainedPath(root, ARCHIVE_DIR, { forWrite: false });
+  if (!resolved.ok) {
+    if (resolved.diagnostics[0]?.code === "FS_NOT_FOUND") return [];
+    return resolved.diagnostics;
+  }
+  let names: string[];
+  try {
+    names = readdirSync(resolved.value).sort();
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return [];
+    return [
+      readDiagnostic(
+        ARCHIVE_DIR,
+        `Cannot read '${ARCHIVE_DIR}'.`,
+        "Check filesystem permissions and retry.",
+      ),
+    ];
+  }
+  const diagnostics: Diagnostic[] = [];
+  for (const name of names) {
+    if (!name.endsWith(".md")) continue;
+    diagnostics.push(
+      ...hashIntegrityFile(root, `${ARCHIVE_DIR}/${name}`, inputs),
+    );
+  }
+  return diagnostics;
+}
+
+/**
+ * Captures exactly the workflow-control integrity inputs listed in spec §9.12:
+ * config; ROADMAP/BACKLOG/PLAN; approvals; full lock; `AGENTS.md` only when the
+ * `agents-md` target is selected; `.gitignore`; the selected OpenCode config;
+ * direct archive file names and hashes; and every lock-managed path.
+ *
+ * This is a workflow-control check, not a Git working-tree snapshot.
+ */
+export function captureIntegritySnapshot(
+  rootReal: string,
+  config: ParsedConfig,
+  lock: Lockfile,
+): FsResult<IntegritySnapshot> {
+  const inputs = new Map<string, IntegrityInput>();
+  const diagnostics: Diagnostic[] = [];
+  const targets = new Set(config.agents.targets);
+
+  for (const path of [
+    CONFIG_PATH,
+    LOCK_PATH,
+    ROADMAP_PATH,
+    BACKLOG_PATH,
+    PLAN_PATH,
+    APPROVALS_PATH,
+    GITIGNORE_PATH,
+  ]) {
+    diagnostics.push(...hashIntegrityFile(rootReal, path, inputs));
+  }
+  if (targets.has("agents-md")) {
+    diagnostics.push(...hashIntegrityFile(rootReal, AGENTS_PATH, inputs));
+  }
+  if (targets.has("opencode")) {
+    const configured = config.opencode.config;
+    if (configured !== undefined && configured.length > 0) {
+      diagnostics.push(...hashIntegrityFile(rootReal, configured, inputs));
+    }
+  }
+  diagnostics.push(...hashArchiveInputs(rootReal, inputs));
+
+  const managed = new Set<string>();
+  for (const artifact of lock.artifacts) managed.add(artifact.path);
+  for (const block of lock.managedBlocks) managed.add(block.path);
+  for (const entry of lock.managedConfigEntries) managed.add(entry.path);
+  for (const path of [...managed].sort()) {
+    if (path === AGENTS_PATH && !targets.has("agents-md")) continue;
+    diagnostics.push(...hashIntegrityFile(rootReal, path, inputs));
+  }
+
+  if (diagnostics.length > 0) {
+    return { ok: false, diagnostics: sortDiagnostics(diagnostics) };
+  }
+  return {
+    ok: true,
+    value: {
+      inputs: [...inputs.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    },
+  };
+}
+
+/** Compares path set, existence and content hashes of two integrity snapshots. */
+export function compareIntegritySnapshots(
+  before: IntegritySnapshot,
+  after: IntegritySnapshot,
+): IntegrityComparison {
+  const previous = new Map(before.inputs.map((input) => [input.path, input]));
+  const current = new Map(after.inputs.map((input) => [input.path, input]));
+  const changed = new Set<string>();
+  for (const [path, input] of previous) {
+    const next = current.get(path);
+    if (next === undefined || next.exists !== input.exists || next.sha256 !== input.sha256) {
+      changed.add(path);
+    }
+  }
+  for (const path of current.keys()) {
+    if (!previous.has(path)) changed.add(path);
+  }
+  const changedPaths = [...changed].sort();
+  return { unchanged: changedPaths.length === 0, changedPaths };
 }

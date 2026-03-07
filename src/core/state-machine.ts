@@ -19,6 +19,7 @@ import {
   parseActivePlan,
   type ParsedPlan,
 } from "./parsers/plan.js";
+import { parseRoadmap, type RoadmapStatus } from "./parsers/roadmap.js";
 import { computePlanApprovalHash } from "./plan-hash.js";
 import {
   CANONICAL_EMPTY_APPROVALS,
@@ -27,9 +28,11 @@ import {
 import {
   serializeApprovedPlan,
   serializeArchivedPlan,
+  serializeBacklogStageStarter,
   serializeBacklogTaskStatus,
   serializeInProgressPlan,
   serializeRevisedPlan,
+  serializeRoadmapStageStatus,
 } from "./serializers/workflow.js";
 
 export const DEFAULT_WORKFLOW_PATHS = {
@@ -1234,4 +1237,274 @@ export function discardPlan(
     [{ path: resolved.approvals, content: CANONICAL_EMPTY_APPROVALS }],
     notes,
   );
+}
+
+export const STAGE_TRANSITION_DIAGNOSTIC_CODES = [
+  "PROJECT_ALREADY_COMPLETE",
+  "NO_PLANNED_SUCCESSOR",
+  "STAGE_TARGET_MISMATCH",
+  "STAGE_ROADMAP_INVALID",
+  "STAGE_BACKLOG_INVALID",
+  "STAGE_PLAN_ACTIVE",
+  "STAGE_TASKS_INCOMPLETE",
+] as const;
+
+export type StageTransitionDiagnosticCode =
+  (typeof STAGE_TRANSITION_DIAGNOSTIC_CODES)[number];
+
+/** Workflow inputs of the pure `stage next` decision (spec §9.13). */
+export interface StageSnapshot {
+  roadmap: string;
+  backlog: string;
+  activePlan: string | null;
+  archives: readonly ArchiveEntry[];
+}
+
+export interface NextStageOptions {
+  /** Explicit `<stage-id>`; must equal the first planned successor. */
+  targetStageId?: string | null;
+  roadmapPath?: string;
+  backlogPath?: string;
+  planPath?: string;
+  archiveDir?: string;
+}
+
+export interface StageTransitionData {
+  fromStage: string;
+  toStage: string | null;
+  archivedTaskCount: number;
+  projectCompleted: boolean;
+  dryRun: boolean;
+}
+
+export type StageTransitionResult = WorkflowTransitionResult & {
+  data: StageTransitionData;
+};
+
+const STAGE_DEFAULTS = {
+  roadmap: "docs/ROADMAP.md",
+  backlog: "docs/BACKLOG.md",
+  plan: "docs/PLAN.md",
+  archiveDir: "docs/plans",
+} as const;
+
+function stageData(
+  values: Partial<StageTransitionData> = {},
+): StageTransitionData {
+  return {
+    fromStage: "",
+    toStage: null,
+    archivedTaskCount: 0,
+    projectCompleted: false,
+    dryRun: false,
+    ...values,
+  };
+}
+
+function stageRefusal(
+  code: StageTransitionDiagnosticCode,
+  message: string,
+  remediation: string,
+  path: string | null,
+  data: StageTransitionData,
+  extra: readonly Diagnostic[] = [],
+): StageTransitionResult {
+  return {
+    ...refusal([
+      makeDiagnostic(code, message, remediation, path),
+      ...errorsOf(extra),
+    ]),
+    data,
+  };
+}
+
+/**
+ * Pure `stage next` decision (spec §9.13): validates the current stage,
+ * selects the first planned successor from ROADMAP document order, or
+ * completes the project on the final stage. The adapter owns locking,
+ * recovery, confirmation and transaction execution.
+ */
+export function nextStage(
+  snapshot: StageSnapshot,
+  options: NextStageOptions = {},
+): StageTransitionResult {
+  const roadmapPath = options.roadmapPath ?? STAGE_DEFAULTS.roadmap;
+  const backlogPath = options.backlogPath ?? STAGE_DEFAULTS.backlog;
+  const planPath = options.planPath ?? STAGE_DEFAULTS.plan;
+  const archiveDir = options.archiveDir ?? STAGE_DEFAULTS.archiveDir;
+  const target = options.targetStageId ?? null;
+
+  const parsedRoadmap = parseRoadmap(snapshot.roadmap, { path: roadmapPath });
+  if (parsedRoadmap.roadmap === null) {
+    return stageRefusal(
+      "STAGE_ROADMAP_INVALID",
+      "docs/ROADMAP.md is not structurally valid.",
+      "Fix the ROADMAP diagnostics before advancing a stage.",
+      roadmapPath,
+      stageData(),
+      parsedRoadmap.diagnostics,
+    );
+  }
+  const roadmap = parsedRoadmap.roadmap;
+
+  const parsedBacklog = parseBacklog(snapshot.backlog, { path: backlogPath });
+  if (parsedBacklog.backlog === null) {
+    return stageRefusal(
+      "STAGE_BACKLOG_INVALID",
+      "docs/BACKLOG.md is not structurally valid.",
+      "Fix the BACKLOG diagnostics before advancing a stage.",
+      backlogPath,
+      stageData(),
+      parsedBacklog.diagnostics,
+    );
+  }
+  const backlog = parsedBacklog.backlog;
+
+  const inProgress = roadmap.stages.filter(
+    (stage) => stage.status === "in-progress",
+  );
+
+  if (backlog.stage === "complete") {
+    return stageRefusal(
+      "PROJECT_ALREADY_COMPLETE",
+      "BACKLOG is already at the terminal 'Stage: complete' sentinel.",
+      "Nothing to advance; the project is complete.",
+      backlogPath,
+      stageData({
+        fromStage: inProgress[0]?.id ?? roadmap.stages.at(-1)?.id ?? "",
+        projectCompleted: true,
+      }),
+    );
+  }
+
+  if (inProgress.length !== 1) {
+    return stageRefusal(
+      "STAGE_ROADMAP_INVALID",
+      `ROADMAP must have exactly one in-progress stage, found ${inProgress.length}.`,
+      "Keep exactly one stage at Status: in-progress.",
+      roadmapPath,
+      stageData(),
+    );
+  }
+  const current = inProgress[0];
+
+  const data = stageData({
+    fromStage: current.id,
+    archivedTaskCount: backlog.tasks.length,
+  });
+
+  if (backlog.stage !== current.id) {
+    return stageRefusal(
+      "STAGE_BACKLOG_INVALID",
+      `BACKLOG Stage: ${backlog.stage} does not match the in-progress ROADMAP stage ${current.id}.`,
+      "Make the BACKLOG Stage line reference the sole in-progress ROADMAP stage.",
+      backlogPath,
+      data,
+    );
+  }
+
+  if (snapshot.activePlan !== null) {
+    return stageRefusal(
+      "STAGE_PLAN_ACTIVE",
+      "An active PLAN exists; finish or discard it before advancing a stage.",
+      "Run task done or plan discard, then retry stage next.",
+      planPath,
+      data,
+    );
+  }
+
+  const incomplete = backlog.tasks.filter((task) => task.status !== "done");
+  if (incomplete.length > 0) {
+    return stageRefusal(
+      "STAGE_TASKS_INCOMPLETE",
+      `BACKLOG still has ${incomplete.length} unfinished task(s), starting with ${incomplete[0].id}.`,
+      "Complete every task before advancing a stage.",
+      backlogPath,
+      data,
+    );
+  }
+
+  const archiveValidation = validateArchives(snapshot.archives, backlog, {
+    backlogPath,
+    archiveDir,
+  });
+  const archiveErrors = errorsOf(archiveValidation.diagnostics);
+  if (archiveErrors.length > 0) {
+    return {
+      ...refusal(archiveValidation.diagnostics),
+      data,
+    };
+  }
+
+  const currentIndex = roadmap.stages.findIndex(
+    (stage) => stage.id === current.id,
+  );
+  const successor =
+    roadmap.stages
+      .slice(currentIndex + 1)
+      .find((stage) => stage.status === "planned") ?? null;
+
+  if (successor === null) {
+    if (target !== null) {
+      return stageRefusal(
+        "NO_PLANNED_SUCCESSOR",
+        `No planned stage follows ${current.id}; '${target}' cannot be selected.`,
+        "Omit <stage-id> to complete the final stage.",
+        roadmapPath,
+        data,
+      );
+    }
+    const remaining = roadmap.stages.filter(
+      (stage) => stage.id !== current.id && stage.status !== "done",
+    );
+    if (remaining.length > 0) {
+      return stageRefusal(
+        "STAGE_ROADMAP_INVALID",
+        `ROADMAP still has non-done stage(s) after the final transition: ${remaining
+          .map((stage) => stage.id)
+          .join(", ")}.`,
+        "Fix ROADMAP ordering/statuses before completing the project.",
+        roadmapPath,
+        data,
+      );
+    }
+    const roadmapText = serializeRoadmapStageStatus(
+      snapshot.roadmap,
+      new Map<string, RoadmapStatus>([[current.id, "done"]]),
+    );
+    return {
+      ...success([{ path: roadmapPath, content: roadmapText }, { path: backlogPath, content: serializeBacklogStageStarter(null) }]),
+      data: {
+        ...data,
+        toStage: null,
+        projectCompleted: true,
+      },
+    };
+  }
+
+  if (target !== null && target !== successor.id) {
+    return stageRefusal(
+      "STAGE_TARGET_MISMATCH",
+      `Stage '${target}' is not the first planned successor ('${successor.id}').`,
+      "Omit <stage-id> or pass the exact first planned stage; skipping is not allowed.",
+      roadmapPath,
+      data,
+    );
+  }
+
+  const roadmapText = serializeRoadmapStageStatus(
+    snapshot.roadmap,
+    new Map<string, RoadmapStatus>([
+      [current.id, "done"],
+      [successor.id, "in-progress"],
+    ]),
+  );
+  return {
+    ...success([{ path: roadmapPath, content: roadmapText }, { path: backlogPath, content: serializeBacklogStageStarter(successor.id) }]),
+    data: {
+      ...data,
+      toStage: successor.id,
+      projectCompleted: false,
+    },
+  };
 }
