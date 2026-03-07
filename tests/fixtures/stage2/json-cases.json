@@ -1,0 +1,3027 @@
+{
+  "version": 1,
+  "description": "Command JSON/exit-code conformance matrix (spec §9, §13 Phase 2).",
+  "cases": [
+    {
+      "id": "cli-help-json",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "--help",
+        "--json"
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "usage"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-version-json",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "--version",
+        "--json"
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "version"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-json-before-command",
+      "group": "cli",
+      "scenario": "installed",
+      "argv": [
+        "--json",
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-missing-command",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "--json"
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_MISSING_COMMAND"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-unknown-command",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "frobnicate"
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_COMMAND"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-unknown-global-flag",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "--bogus"
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-missing-cwd-value",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "--cwd"
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_MISSING_VALUE"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "cli-duplicate-cwd",
+      "group": "cli",
+      "scenario": "clean",
+      "argv": [
+        "--cwd",
+        ".",
+        "--cwd",
+        "."
+      ],
+      "expect": {
+        "command": "cli",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-dry-run",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-agents-md-profile",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--targets",
+        "agents-md",
+        "--yes"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ]
+      }
+    },
+    {
+      "id": "init-opencode-default",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--yes"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ]
+      }
+    },
+    {
+      "id": "init-installed-noop",
+      "group": "init",
+      "scenario": "installed",
+      "argv": [
+        "init"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [
+          "INIT_ALREADY_INSTALLED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-force-forbidden",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--force"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "INIT_FORCE_FORBIDDEN"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-invalid-targets",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--targets",
+        "bogus",
+        "--yes"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "INIT_TARGETS_INVALID"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-opencode-config-forbidden",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--targets",
+        "agents-md",
+        "--opencode-config",
+        "opencode.jsonc"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "INIT_OPENCODE_CONFIG_FLAG_FORBIDDEN"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-duplicate-workflow",
+      "group": "init",
+      "scenario": "clean",
+      "argv": [
+        "init",
+        "--workflow",
+        "staged",
+        "--workflow",
+        "staged"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-collision",
+      "group": "init",
+      "scenario": "init-collision",
+      "argv": [
+        "init",
+        "--yes"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "UNOWNED_NEW_ASSET_COLLISION",
+          "RESERVED_DOGENT_SKILL_NAMESPACE_COLLISION"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true,
+        "exactDiagnostics": true
+      }
+    },
+    {
+      "id": "init-invalid-jsonc",
+      "group": "init",
+      "scenario": "init-invalid-config",
+      "argv": [
+        "init",
+        "--yes"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "OPENCODE_CONFIG_INVALID_JSONC"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-active-lock",
+      "group": "init",
+      "scenario": "lock-active",
+      "argv": [
+        "init"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "INIT_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "init-partial-installation",
+      "group": "init",
+      "scenario": "init-partial",
+      "argv": [
+        "init",
+        "--yes"
+      ],
+      "expect": {
+        "command": "init",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "INCOMPLETE_OR_INVALID_INSTALLATION"
+        ],
+        "dataKeys": [
+          "projectRoot",
+          "targets",
+          "opencodeConfigPath",
+          "dryRun",
+          "created",
+          "preserved",
+          "conflicts",
+          "nextActions"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-noop",
+      "group": "sync",
+      "scenario": "installed",
+      "argv": [
+        "sync"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-dry-run-noop",
+      "group": "sync",
+      "scenario": "installed",
+      "argv": [
+        "sync",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-local-drift",
+      "group": "sync",
+      "scenario": "sync-drift",
+      "argv": [
+        "sync"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "SYNC_LOCAL_DRIFT"
+        ],
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-force-confirmation-required",
+      "group": "sync",
+      "scenario": "sync-drift",
+      "argv": [
+        "sync",
+        "--force"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "SYNC_CONFIRMATION_REQUIRED"
+        ],
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-force-yes",
+      "group": "sync",
+      "scenario": "sync-drift",
+      "argv": [
+        "sync",
+        "--force",
+        "--yes"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ]
+      }
+    },
+    {
+      "id": "sync-unknown-flag",
+      "group": "sync",
+      "scenario": "installed",
+      "argv": [
+        "sync",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-pending-dry-run",
+      "group": "sync",
+      "scenario": "pending-tx",
+      "argv": [
+        "sync",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "SYNC_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "sync-pending-normal-recovers",
+      "group": "sync",
+      "scenario": "pending-tx",
+      "argv": [
+        "sync"
+      ],
+      "expect": {
+        "command": "sync",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "dataKeys": [
+          "dryRun",
+          "updated",
+          "newAssets",
+          "restoredMissing",
+          "alreadyCurrent",
+          "configEntriesUpdated",
+          "configEntriesAlreadyCurrent",
+          "configEntriesForcedRestores",
+          "removedToOrphans",
+          "removedUpstreamAndMissing",
+          "orphaned",
+          "reintroduced",
+          "prunedOrphans",
+          "forcedRestores",
+          "conflicts",
+          "backups",
+          "packageVersion"
+        ]
+      }
+    },
+    {
+      "id": "check-ok",
+      "group": "check",
+      "scenario": "installed",
+      "argv": [
+        "check"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "check-frozen-version-mismatch",
+      "group": "check",
+      "scenario": "package-mismatch",
+      "argv": [
+        "check",
+        "--frozen"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "CHECK_PACKAGE_VERSION_MISMATCH"
+        ],
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "check-drift-modified",
+      "group": "check",
+      "scenario": "sync-drift",
+      "argv": [
+        "check"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "CHECK_MANAGED_ARTIFACT_MODIFIED"
+        ],
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "check-pending-tx",
+      "group": "check",
+      "scenario": "pending-tx",
+      "argv": [
+        "check"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "CHECK_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "check-active-lock",
+      "group": "check",
+      "scenario": "lock-active",
+      "argv": [
+        "check"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "CHECK_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "check-partial-installation",
+      "group": "check",
+      "scenario": "init-partial",
+      "argv": [
+        "check"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "INCOMPLETE_OR_INVALID_INSTALLATION"
+        ],
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "check-unknown-flag",
+      "group": "check",
+      "scenario": "installed",
+      "argv": [
+        "check",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "check",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "checkedDocuments",
+          "managedArtifacts",
+          "packageVersion",
+          "frozen"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "doctor-ok",
+      "group": "doctor",
+      "scenario": "installed",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "command": "doctor",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "node",
+          "git",
+          "opencode",
+          "workflow",
+          "recovery"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "doctor-agents-md",
+      "group": "doctor",
+      "scenario": "installed-agents-md",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "command": "doctor",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "node",
+          "git",
+          "opencode",
+          "workflow",
+          "recovery"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "doctor-malformed-plugin",
+      "group": "doctor",
+      "scenario": "malformed-plugin",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "command": "doctor",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "DOCTOR_PLUGIN_MANIFEST_INVALID",
+          "DOCTOR_TARGET_ASSET_DRIFT"
+        ],
+        "dataKeys": [
+          "node",
+          "git",
+          "opencode",
+          "workflow",
+          "recovery"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "doctor-pending-tx",
+      "group": "doctor",
+      "scenario": "pending-tx",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "command": "doctor",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "DOCTOR_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "node",
+          "git",
+          "opencode",
+          "workflow",
+          "recovery"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "doctor-active-lock",
+      "group": "doctor",
+      "scenario": "lock-active",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "command": "doctor",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "DOCTOR_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "node",
+          "git",
+          "opencode",
+          "workflow",
+          "recovery"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "doctor-recovery-only",
+      "group": "doctor",
+      "scenario": "recovery-only",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "command": "doctor",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "DOCTOR_RECOVERY_ONLY"
+        ],
+        "dataKeys": [
+          "node",
+          "git",
+          "opencode",
+          "workflow",
+          "recovery"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-ok",
+      "group": "status",
+      "scenario": "installed",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-agents-md",
+      "group": "status",
+      "scenario": "installed-agents-md",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-draft-plan",
+      "group": "status",
+      "scenario": "draft-plan",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-open-questions",
+      "group": "status",
+      "scenario": "draft-plan-open-questions",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [
+          "STATUS_OPEN_QUESTIONS"
+        ],
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-approved-plan",
+      "group": "status",
+      "scenario": "approved-plan",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-in-progress-plan",
+      "group": "status",
+      "scenario": "in-progress-plan",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-pending-tx",
+      "group": "status",
+      "scenario": "pending-tx",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "STATUS_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-active-lock",
+      "group": "status",
+      "scenario": "lock-active",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "STATUS_RECOVERY_REQUIRED"
+        ],
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-partial-installation",
+      "group": "status",
+      "scenario": "init-partial",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "INCOMPLETE_OR_INVALID_INSTALLATION"
+        ],
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "status-recovery-only",
+      "group": "status",
+      "scenario": "recovery-only",
+      "argv": [
+        "status"
+      ],
+      "expect": {
+        "command": "status",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "INCOMPLETE_OR_INVALID_INSTALLATION"
+        ],
+        "dataKeys": [
+          "stage",
+          "tasks",
+          "nextTask",
+          "plan",
+          "gate",
+          "targets",
+          "archives",
+          "nextAction"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-clean",
+      "group": "recover",
+      "scenario": "installed",
+      "argv": [
+        "recover"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-dry-run-rollback",
+      "group": "recover",
+      "scenario": "recover-rollback",
+      "argv": [
+        "recover",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-rollback",
+      "group": "recover",
+      "scenario": "recover-rollback",
+      "argv": [
+        "recover"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ]
+      }
+    },
+    {
+      "id": "recover-stale-lock",
+      "group": "recover",
+      "scenario": "lock-stale",
+      "argv": [
+        "recover"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "RECOVER_STALE_LOCK_REQUIRES_FORCE"
+        ],
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-stale-force-dry-run",
+      "group": "recover",
+      "scenario": "lock-stale",
+      "argv": [
+        "recover",
+        "--force",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-stale-force",
+      "group": "recover",
+      "scenario": "lock-stale",
+      "argv": [
+        "recover",
+        "--force"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ]
+      }
+    },
+    {
+      "id": "recover-active-lock",
+      "group": "recover",
+      "scenario": "lock-active",
+      "argv": [
+        "recover",
+        "--force"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "RECOVER_LOCK_BLOCKED"
+        ],
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-conflict",
+      "group": "recover",
+      "scenario": "recover-conflict",
+      "argv": [
+        "recover"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "RECOVER_CONFLICT"
+        ],
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "recover-recovery-only",
+      "group": "recover",
+      "scenario": "recovery-only",
+      "argv": [
+        "recover"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ]
+      }
+    },
+    {
+      "id": "recover-unknown-flag",
+      "group": "recover",
+      "scenario": "installed",
+      "argv": [
+        "recover",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "recover",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "dryRun",
+          "transactionsRolledBack",
+          "transactionsCleaned",
+          "lock",
+          "conflicts"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-confirm-required",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_REQUIRED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-open-questions",
+      "group": "plan",
+      "scenario": "draft-plan-open-questions",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "WORKFLOW_OPEN_QUESTIONS"
+        ],
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-orphan-approval",
+      "group": "plan",
+      "scenario": "draft-plan-orphan",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "WORKFLOW_APPROVAL_ORPHAN"
+        ],
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-ok",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ]
+      }
+    },
+    {
+      "id": "plan-approve-declined",
+      "group": "plan",
+      "scenario": "draft-plan-declined",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_DECLINED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-missing-id",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "approve"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-force-forbidden",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--force"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-active-lock",
+      "group": "plan",
+      "scenario": "draft-plan-active-lock",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "LOCK_ACTIVE"
+        ],
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-approve-pending-recovered",
+      "group": "plan",
+      "scenario": "draft-plan-pending-tx",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ]
+      }
+    },
+    {
+      "id": "plan-approve-recovery-conflict",
+      "group": "plan",
+      "scenario": "draft-plan-recovery-conflict",
+      "argv": [
+        "plan",
+        "approve",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan approve",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "TRANSACTION_CONFLICT"
+        ],
+        "dataKeys": [
+          "taskId",
+          "planHash",
+          "approvedAt",
+          "alreadyApproved",
+          "summary"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-revise-confirm-required",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "revise",
+        "T-001"
+      ],
+      "expect": {
+        "command": "plan revise",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_REQUIRED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "previousStatus",
+          "newStatus",
+          "approvalRecordRemoved",
+          "backlogReset",
+          "notes"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-revise-approved",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "revise",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan revise",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "previousStatus",
+          "newStatus",
+          "approvalRecordRemoved",
+          "backlogReset",
+          "notes"
+        ]
+      }
+    },
+    {
+      "id": "plan-revise-in-progress",
+      "group": "plan",
+      "scenario": "in-progress-plan",
+      "argv": [
+        "plan",
+        "revise",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan revise",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "previousStatus",
+          "newStatus",
+          "approvalRecordRemoved",
+          "backlogReset",
+          "notes"
+        ]
+      }
+    },
+    {
+      "id": "plan-revise-missing-id",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "revise"
+      ],
+      "expect": {
+        "command": "plan revise",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "previousStatus",
+          "newStatus",
+          "approvalRecordRemoved",
+          "backlogReset",
+          "notes"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-revise-unknown-flag",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "revise",
+        "T-001",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "plan revise",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "previousStatus",
+          "newStatus",
+          "approvalRecordRemoved",
+          "backlogReset",
+          "notes"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-discard-confirm-required",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "discard",
+        "T-001"
+      ],
+      "expect": {
+        "command": "plan discard",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_REQUIRED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "discarded",
+          "planRemoved",
+          "approvalRecordRemoved",
+          "approvalRecordsCleared",
+          "approvalsFileCreated",
+          "approvalsFileReset",
+          "forcedMalformedPlan",
+          "backlogStatus",
+          "backlogPosition",
+          "notes",
+          "backups"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-discard-draft",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "discard",
+        "T-001",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan discard",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "discarded",
+          "planRemoved",
+          "approvalRecordRemoved",
+          "approvalRecordsCleared",
+          "approvalsFileCreated",
+          "approvalsFileReset",
+          "forcedMalformedPlan",
+          "backlogStatus",
+          "backlogPosition",
+          "notes",
+          "backups"
+        ]
+      }
+    },
+    {
+      "id": "plan-discard-force-reset",
+      "group": "plan",
+      "scenario": "draft-plan-with-approvals",
+      "argv": [
+        "plan",
+        "discard",
+        "T-001",
+        "--force",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan discard",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "discarded",
+          "planRemoved",
+          "approvalRecordRemoved",
+          "approvalRecordsCleared",
+          "approvalsFileCreated",
+          "approvalsFileReset",
+          "forcedMalformedPlan",
+          "backlogStatus",
+          "backlogPosition",
+          "notes",
+          "backups"
+        ]
+      }
+    },
+    {
+      "id": "plan-discard-missing-id",
+      "group": "plan",
+      "scenario": "draft-plan",
+      "argv": [
+        "plan",
+        "discard"
+      ],
+      "expect": {
+        "command": "plan discard",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "discarded",
+          "planRemoved",
+          "approvalRecordRemoved",
+          "approvalRecordsCleared",
+          "approvalsFileCreated",
+          "approvalsFileReset",
+          "forcedMalformedPlan",
+          "backlogStatus",
+          "backlogPosition",
+          "notes",
+          "backups"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-discard-force-approved-refused",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "discard",
+        "T-001",
+        "--force",
+        "--yes"
+      ],
+      "expect": {
+        "command": "plan discard",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "WORKFLOW_PLAN_NOT_DRAFT"
+        ],
+        "dataKeys": [
+          "taskId",
+          "discarded",
+          "planRemoved",
+          "approvalRecordRemoved",
+          "approvalRecordsCleared",
+          "approvalsFileCreated",
+          "approvalsFileReset",
+          "forcedMalformedPlan",
+          "backlogStatus",
+          "backlogPosition",
+          "notes",
+          "backups"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-start-approved",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "start"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "status": "in-progress",
+          "alreadyStarted": false
+        }
+      }
+    },
+    {
+      "id": "plan-start-already-started",
+      "group": "plan",
+      "scenario": "in-progress-plan",
+      "argv": [
+        "plan",
+        "start"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "alreadyStarted": true
+        }
+      }
+    },
+    {
+      "id": "plan-start-missing-plan",
+      "group": "plan",
+      "scenario": "plan-missing",
+      "argv": [
+        "plan",
+        "start"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "WORKFLOW_PLAN_MISSING"
+        ],
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-start-approval-mismatch",
+      "group": "plan",
+      "scenario": "approved-plan-mismatch",
+      "argv": [
+        "plan",
+        "start"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "WORKFLOW_APPROVAL_MISMATCH"
+        ],
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-start-input-changed",
+      "group": "plan",
+      "scenario": "approved-plan-apply-hook",
+      "argv": [
+        "plan",
+        "start"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "WORKFLOW_INPUT_CHANGED_DURING_OPERATION"
+        ],
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ]
+      }
+    },
+    {
+      "id": "plan-start-unknown-flag",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "start",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "plan-start-extra-argument",
+      "group": "plan",
+      "scenario": "approved-plan",
+      "argv": [
+        "plan",
+        "start",
+        "T-001"
+      ],
+      "expect": {
+        "command": "plan start",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "status",
+          "alreadyStarted"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-confirm-required",
+      "group": "task",
+      "scenario": "task-done-ready",
+      "argv": [
+        "task",
+        "done"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_REQUIRED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-declined",
+      "group": "task",
+      "scenario": "task-done-declined",
+      "argv": [
+        "task",
+        "done"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_DECLINED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-success",
+      "group": "task",
+      "scenario": "task-done-ready",
+      "argv": [
+        "task",
+        "done",
+        "--yes"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "closed": true
+        }
+      }
+    },
+    {
+      "id": "task-done-failing-verification",
+      "group": "task",
+      "scenario": "task-done-failing",
+      "argv": [
+        "task",
+        "done",
+        "--yes"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "TASK_VERIFICATION_FAILED"
+        ],
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "closed": false
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-timeout",
+      "group": "task",
+      "scenario": "task-done-timeout",
+      "argv": [
+        "task",
+        "done",
+        "--yes"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "TASK_VERIFICATION_TIMEOUT"
+        ],
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "closed": false
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-spawn-failure",
+      "group": "task",
+      "scenario": "task-done-spawn-failure",
+      "argv": [
+        "task",
+        "done",
+        "--yes"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "TASK_VERIFICATION_SPAWN_FAILED"
+        ],
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "closed": false
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-snapshot-changed",
+      "group": "task",
+      "scenario": "task-done-snapshot",
+      "argv": [
+        "task",
+        "done",
+        "--yes"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "TASK_SNAPSHOT_CHANGED"
+        ],
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "closed": false
+        }
+      }
+    },
+    {
+      "id": "task-done-pending-transaction",
+      "group": "task",
+      "scenario": "task-done-pending",
+      "argv": [
+        "task",
+        "done",
+        "--yes"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "TASK_PENDING_TRANSACTION"
+        ],
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "dataEquals": {
+          "taskId": "T-001",
+          "closed": false
+        }
+      }
+    },
+    {
+      "id": "task-done-unknown-flag",
+      "group": "task",
+      "scenario": "task-done-ready",
+      "argv": [
+        "task",
+        "done",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "task-done-invalid-id",
+      "group": "task",
+      "scenario": "task-done-ready",
+      "argv": [
+        "task",
+        "done",
+        "bad id"
+      ],
+      "expect": {
+        "command": "task done",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "taskId",
+          "verification",
+          "snapshot",
+          "closed"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-success",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2",
+      "argv": [
+        "stage",
+        "next",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "dataEquals": {
+          "fromStage": "M1",
+          "toStage": "M2",
+          "projectCompleted": false,
+          "dryRun": false
+        }
+      }
+    },
+    {
+      "id": "stage-next-dry-run",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2",
+      "argv": [
+        "stage",
+        "next",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "dataEquals": {
+          "dryRun": true,
+          "fromStage": "M1",
+          "toStage": "M2"
+        },
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-final",
+      "group": "stage",
+      "scenario": "roadmap-final",
+      "argv": [
+        "stage",
+        "next",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "dataEquals": {
+          "toStage": null,
+          "projectCompleted": true
+        }
+      }
+    },
+    {
+      "id": "stage-next-final-with-id",
+      "group": "stage",
+      "scenario": "roadmap-final",
+      "argv": [
+        "stage",
+        "next",
+        "M1",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "NO_PLANNED_SUCCESSOR"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-already-complete",
+      "group": "stage",
+      "scenario": "roadmap-complete",
+      "argv": [
+        "stage",
+        "next",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "PROJECT_ALREADY_COMPLETE"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-target-mismatch",
+      "group": "stage",
+      "scenario": "roadmap-three-stages",
+      "argv": [
+        "stage",
+        "next",
+        "M3",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "STAGE_TARGET_MISMATCH"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-unfinished-tasks",
+      "group": "stage",
+      "scenario": "roadmap-unfinished",
+      "argv": [
+        "stage",
+        "next",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "STAGE_TASKS_INCOMPLETE"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-done-archive",
+      "group": "stage",
+      "scenario": "roadmap-done-archive",
+      "argv": [
+        "stage",
+        "next",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "ok",
+        "exitCode": 0,
+        "diagnosticCodes": [],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "dataEquals": {
+          "archivedTaskCount": 1,
+          "toStage": "M2"
+        }
+      }
+    },
+    {
+      "id": "stage-next-active-plan",
+      "group": "stage",
+      "scenario": "roadmap-active-plan",
+      "argv": [
+        "stage",
+        "next",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "STAGE_PLAN_ACTIVE"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-pending-dry-run",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2-pending",
+      "argv": [
+        "stage",
+        "next",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "STAGE_PENDING_TRANSACTION"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-locked-dry-run",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2-locked",
+      "argv": [
+        "stage",
+        "next",
+        "--dry-run"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "STAGE_CLI_LOCKED"
+        ],
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-confirm-required",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2",
+      "argv": [
+        "stage",
+        "next"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_REQUIRED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-declined",
+      "group": "stage",
+      "scenario": "stage-next-declined",
+      "argv": [
+        "stage",
+        "next"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "blocked",
+        "exitCode": 1,
+        "diagnosticCodes": [
+          "PLAN_CONFIRMATION_DECLINED"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-unknown-flag",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2",
+      "argv": [
+        "stage",
+        "next",
+        "--bogus"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_UNKNOWN_FLAG"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    },
+    {
+      "id": "stage-next-extra-argument",
+      "group": "stage",
+      "scenario": "roadmap-m1-m2",
+      "argv": [
+        "stage",
+        "next",
+        "M1",
+        "M2",
+        "--yes"
+      ],
+      "expect": {
+        "command": "stage next",
+        "status": "error",
+        "exitCode": 2,
+        "diagnosticCodes": [
+          "USAGE_INVALID_ARGUMENT"
+        ],
+        "exactDiagnostics": true,
+        "dataKeys": [
+          "fromStage",
+          "toStage",
+          "archivedTaskCount",
+          "projectCompleted",
+          "dryRun"
+        ],
+        "unchanged": true
+      }
+    }
+  ]
+}
