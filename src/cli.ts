@@ -21,6 +21,7 @@ import {
   type ExitCode,
 } from "./cli/response.js";
 import { createInitCommand } from "./commands/init.js";
+import { createSyncCommand } from "./commands/sync.js";
 
 const CONFIG_PATH = "dogent.config.json";
 const LOCK_PATH = "dogent.lock.json";
@@ -102,6 +103,7 @@ export type CommandRegistry = readonly CommandRegistration[];
 
 export const DEFAULT_COMMAND_REGISTRY: CommandRegistry = [
   createInitCommand(),
+  createSyncCommand(),
 ];
 
 export interface CliRunOptions {

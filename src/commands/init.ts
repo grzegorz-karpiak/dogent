@@ -1,12 +1,10 @@
-import { createHash } from "node:crypto";
 import {
   lstatSync,
-  readFileSync,
   readdirSync,
   rmdirSync,
   type Stats,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type {
   CommandContext,
@@ -25,7 +23,6 @@ import { parseBacklog } from "../core/parsers/backlog.js";
 import type { ConfigTarget } from "../core/parsers/config.js";
 import type {
   LockArtifact,
-  LockArtifactKind,
   Lockfile,
   LockManagedBlock,
 } from "../core/parsers/lock.js";
@@ -39,9 +36,20 @@ import { serializeLock } from "../core/serializers/lock.js";
 import {
   readFileSafe,
   resolveContainedPath,
-  resolveRoot,
   type FsResult,
 } from "../io/fs-safe.js";
+import {
+  canonicalTextHash,
+  createDefaultAssetProvider,
+  EXPECTED_OPENCODE_ASSETS,
+  normalizeTemplate,
+  packageRootFrom,
+  readPackageVersion,
+  validateProviderAssets,
+  type PackageAsset,
+  type PackageAssetProvider,
+  type PackageTemplates,
+} from "../io/manifest.js";
 import {
   acquireCliLock,
   inspectCliLock,
@@ -77,78 +85,8 @@ const DEFAULT_TIMEOUT_MS = 600000;
 const TEMPLATE_AGENTS = "assets/templates/agents-md-block.md";
 const TEMPLATE_GITIGNORE = "assets/templates/gitignore-block.txt";
 
-const SKILL_IDS = [
-  "dogent-roadmap",
-  "dogent-backlog",
-  "dogent-plan-task",
-  "dogent-execute-plan",
-  "dogent-clarify",
-  "dogent-skill-authoring",
-  "dogent-technical-docs",
-  "dogent-mcp-server-dev",
-  "dogent-browser-testing",
-  "dogent-test-first",
-  "dogent-debug-root-cause",
-] as const;
-const AGENT_IDS = ["dogent-planner", "dogent-executor"] as const;
-const COMMAND_IDS = [
-  "dogent-roadmap",
-  "dogent-backlog",
-  "dogent-plan",
-  "dogent-execute",
-  "dogent-clarify",
-] as const;
-
-interface ExpectedAsset {
-  path: string;
-  kind: LockArtifactKind;
-  source: string;
-}
-
-const EXPECTED_OPENCODE_ASSETS: readonly ExpectedAsset[] = [
-  ...SKILL_IDS.map((id) => ({
-    path: `.opencode/skills/${id}/SKILL.md`,
-    kind: "skill" as const,
-    source: `assets/skills/${id}/SKILL.md`,
-  })),
-  ...AGENT_IDS.map((id) => ({
-    path: `.opencode/agents/${id}.md`,
-    kind: "agent" as const,
-    source: `assets/agents/${id}.md`,
-  })),
-  ...COMMAND_IDS.map((id) => ({
-    path: `.opencode/commands/${id}.md`,
-    kind: "command" as const,
-    source: `assets/commands/${id}.md`,
-  })),
-  {
-    path: ".opencode/dogent/plugin/package.json",
-    kind: "plugin-manifest",
-    source: "assets/opencode-plugin/package.json",
-  },
-  {
-    path: ".opencode/dogent/plugin/index.js",
-    kind: "plugin-bundle",
-    source: "dist/opencode-plugin/index.js",
-  },
-];
-
-export interface PackageAsset {
-  path: string;
-  kind: LockArtifactKind;
-  source: string;
-  content: Uint8Array;
-}
-
-export interface PackageTemplates {
-  agentsMd: string;
-  gitignore: string;
-}
-
-export interface InitAssetProvider {
-  loadTemplates(): FsResult<PackageTemplates>;
-  loadOpenCodeAssets(): FsResult<readonly PackageAsset[]>;
-}
+export type { PackageAsset, PackageTemplates };
+export type InitAssetProvider = PackageAssetProvider;
 
 export interface CreateInitCommandOptions {
   packageRoot?: string;
@@ -226,192 +164,6 @@ function errorCode(error: unknown): string | null {
 
 function isFailure<T>(result: FsResult<T>): result is { ok: false; diagnostics: Diagnostic[] } {
   return !result.ok;
-}
-
-function sha256Hex(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-function canonicalTextHash(
-  input: string | Uint8Array,
-): { ok: true; sha256: string } | { ok: false } {
-  let text: string;
-  if (typeof input === "string") {
-    text = input;
-  } else {
-    try {
-      text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input);
-    } catch {
-      return { ok: false };
-    }
-  }
-  const normalized = text.replace(/\r\n/g, "\n");
-  return { ok: true, sha256: sha256Hex(Buffer.from(normalized, "utf8")) };
-}
-
-function normalizeTemplate(
-  input: Uint8Array,
-): { ok: true; text: string; bytes: Buffer; hash: string } | { ok: false } {
-  if (
-    input.length >= 3 &&
-    input[0] === 0xef &&
-    input[1] === 0xbb &&
-    input[2] === 0xbf
-  ) {
-    return { ok: false };
-  }
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(input);
-  } catch {
-    return { ok: false };
-  }
-  text = text.replace(/\r\n/g, "\n");
-  if (text.length === 0) return { ok: false };
-  if (!text.endsWith("\n")) text += "\n";
-  const bytes = Buffer.from(text, "utf8");
-  return { ok: true, text, bytes, hash: sha256Hex(bytes) };
-}
-
-function readUtf8File(path: string): Uint8Array | null {
-  try {
-    return readFileSync(path);
-  } catch {
-    return null;
-  }
-}
-
-function packageRootFrom(startDirectory: string): string | null {
-  let directory = startDirectory;
-  for (let depth = 0; depth < 8; depth += 1) {
-    const manifest = readUtf8File(join(directory, "package.json"));
-    if (manifest !== null) {
-      try {
-        const parsed = JSON.parse(Buffer.from(manifest).toString("utf8")) as {
-          name?: unknown;
-        };
-        if (parsed.name === "dogent") return directory;
-      } catch {
-        // Keep searching upward.
-      }
-    }
-    const parent = dirname(directory);
-    if (parent === directory) break;
-    directory = parent;
-  }
-  return null;
-}
-
-function readPackageVersion(packageRoot: string): string | null {
-  const manifest = readUtf8File(join(packageRoot, "package.json"));
-  if (manifest === null) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(manifest).toString("utf8")) as {
-      name?: unknown;
-      version?: unknown;
-    };
-    if (parsed.name !== "dogent" || typeof parsed.version !== "string" || parsed.version.length === 0) {
-      return null;
-    }
-    return parsed.version;
-  } catch {
-    return null;
-  }
-}
-
-function packageFailure(path: string, message: string): FsResult<never> {
-  return {
-    ok: false,
-    diagnostics: [
-      diagnostic(
-        "INIT_PACKAGE_ASSET_ERROR",
-        "managed-assets",
-        "error",
-        message,
-        "Reinstall the package or restore its shipped assets; init does not invent missing package assets.",
-        path,
-      ),
-    ],
-  };
-}
-
-function createDefaultAssetProvider(
-  packageRoot: string,
-  packageVersion: string | null,
-): InitAssetProvider {
-  return {
-    loadTemplates(): FsResult<PackageTemplates> {
-      const agentsRaw = readUtf8File(join(packageRoot, TEMPLATE_AGENTS));
-      if (agentsRaw === null) {
-        return packageFailure(
-          TEMPLATE_AGENTS,
-          `Package template '${TEMPLATE_AGENTS}' is missing or unreadable.`,
-        );
-      }
-      const gitignoreRaw = readUtf8File(join(packageRoot, TEMPLATE_GITIGNORE));
-      if (gitignoreRaw === null) {
-        return packageFailure(
-          TEMPLATE_GITIGNORE,
-          `Package template '${TEMPLATE_GITIGNORE}' is missing or unreadable.`,
-        );
-      }
-      const agents = normalizeTemplate(new Uint8Array(agentsRaw));
-      if (!agents.ok) {
-        return packageFailure(
-          TEMPLATE_AGENTS,
-          `Package template '${TEMPLATE_AGENTS}' is not valid non-empty UTF-8 text.`,
-        );
-      }
-      const gitignore = normalizeTemplate(new Uint8Array(gitignoreRaw));
-      if (!gitignore.ok) {
-        return packageFailure(
-          TEMPLATE_GITIGNORE,
-          `Package template '${TEMPLATE_GITIGNORE}' is not valid non-empty UTF-8 text.`,
-        );
-      }
-      return {
-        ok: true,
-        value: { agentsMd: agents.text, gitignore: gitignore.text },
-      };
-    },
-    loadOpenCodeAssets(): FsResult<readonly PackageAsset[]> {
-      const assets: PackageAsset[] = [];
-      for (const expected of EXPECTED_OPENCODE_ASSETS) {
-        const raw = readUtf8File(join(packageRoot, expected.source));
-        if (raw === null) {
-          return packageFailure(
-            expected.source,
-            `Package asset '${expected.source}' is missing or unreadable.`,
-          );
-        }
-        if (expected.kind === "plugin-manifest" && packageVersion !== null) {
-          try {
-            const parsed = JSON.parse(Buffer.from(raw).toString("utf8")) as {
-              version?: unknown;
-            };
-            if (parsed.version !== packageVersion) {
-              return packageFailure(
-                expected.source,
-                `Package plugin manifest version does not match root package version '${packageVersion}'.`,
-              );
-            }
-          } catch {
-            return packageFailure(
-              expected.source,
-              "Package plugin manifest is not valid JSON.",
-            );
-          }
-        }
-        assets.push({
-          path: expected.path,
-          kind: expected.kind,
-          source: expected.source,
-          content: new Uint8Array(raw),
-        });
-      }
-      return { ok: true, value: assets };
-    },
-  };
 }
 
 function parseFlags(
@@ -723,97 +475,6 @@ function defaultRoadmap(stageId: string, title: string): string {
 
 function starterBacklog(stage: string): string {
   return `# Backlog\n\nStage: ${stage}\n\n`;
-}
-
-function validateProviderAssets(
-  assets: readonly PackageAsset[],
-): { ok: true; assets: readonly PackageAsset[] } | { ok: false; diagnostics: Diagnostic[] } {
-  const diagnostics: Diagnostic[] = [];
-  const expected = new Map(EXPECTED_OPENCODE_ASSETS.map((asset) => [asset.path, asset]));
-  const seen = new Set<string>();
-  if (assets.length !== EXPECTED_OPENCODE_ASSETS.length) {
-    diagnostics.push(
-      diagnostic(
-        "INIT_PACKAGE_ASSET_ERROR",
-        "managed-assets",
-        "error",
-        `Package asset set must contain exactly ${EXPECTED_OPENCODE_ASSETS.length} files, found ${assets.length}.`,
-        "Restore the package's shipped OpenCode assets.",
-        null,
-      ),
-    );
-  }
-  for (const asset of assets) {
-    const wanted = expected.get(asset.path);
-    if (wanted === undefined) {
-      diagnostics.push(
-        diagnostic(
-          "INIT_PACKAGE_ASSET_ERROR",
-          "managed-assets",
-          "error",
-          `Unexpected packaged OpenCode asset destination '${asset.path}'.`,
-          "Restore the package's shipped OpenCode asset manifest.",
-          asset.path,
-        ),
-      );
-      continue;
-    }
-    if (seen.has(asset.path)) {
-      diagnostics.push(
-        diagnostic(
-          "INIT_PACKAGE_ASSET_ERROR",
-          "managed-assets",
-          "error",
-          `Duplicate packaged OpenCode asset destination '${asset.path}'.`,
-          "Restore a unique package asset manifest.",
-          asset.path,
-        ),
-      );
-    }
-    seen.add(asset.path);
-    if (asset.kind !== wanted.kind || asset.source !== wanted.source) {
-      diagnostics.push(
-        diagnostic(
-          "INIT_PACKAGE_ASSET_ERROR",
-          "managed-assets",
-          "error",
-          `Packaged OpenCode asset '${asset.path}' has inconsistent kind or source metadata.`,
-          "Restore the package's shipped OpenCode asset manifest.",
-          asset.path,
-        ),
-      );
-    }
-    if (!canonicalTextHash(asset.content).ok) {
-      diagnostics.push(
-        diagnostic(
-          "INIT_PACKAGE_ASSET_ERROR",
-          "managed-assets",
-          "error",
-          `Packaged OpenCode asset '${asset.source}' is not valid UTF-8 text.`,
-          "Restore the package's shipped OpenCode assets.",
-          asset.source,
-        ),
-      );
-    }
-  }
-  for (const wanted of EXPECTED_OPENCODE_ASSETS) {
-    if (!seen.has(wanted.path)) {
-      diagnostics.push(
-        diagnostic(
-          "INIT_PACKAGE_ASSET_ERROR",
-          "managed-assets",
-          "error",
-          `Packaged OpenCode asset '${wanted.source}' is missing.`,
-          "Restore the package's shipped OpenCode assets.",
-          wanted.source,
-        ),
-      );
-    }
-  }
-  if (diagnostics.length > 0) {
-    return { ok: false, diagnostics: sortDiagnostics(diagnostics) };
-  }
-  return { ok: true, assets };
 }
 
 function preflightClean(

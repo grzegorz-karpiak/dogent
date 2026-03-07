@@ -42,7 +42,7 @@ export const OPENCODE_CONFIG_EDIT_DIAGNOSTIC_CODES = [
 export type OpenCodeConfigEditDiagnosticCode =
   (typeof OPENCODE_CONFIG_EDIT_DIAGNOSTIC_CODES)[number];
 
-export type OpenCodeConfigEditOperation = "ensure" | "update";
+export type OpenCodeConfigEditOperation = "ensure" | "update" | "restore";
 
 export interface OpenCodeConfigDiscoveryOptions {
   /** Pure existence probe for project-relative paths. */
@@ -218,6 +218,23 @@ function applyJsoncEdit(
   return updated;
 }
 
+function removeJsoncArrayEntry(
+  text: string,
+  index: number,
+  options: FormattingOptions,
+): string | null {
+  const edits = modify(text, ["plugins", index], undefined, {
+    formattingOptions: options,
+  });
+  const updated = applyEdits(text, edits);
+  const parseErrors: ParseError[] = [];
+  const root = parseTree(updated, parseErrors, PARSE_OPTIONS);
+  if (parseErrors.length > 0 || root === undefined || root.type !== "object") {
+    return null;
+  }
+  return updated;
+}
+
 function decodeSource(source: string | Uint8Array): string | null {
   if (typeof source === "string") return source;
   try {
@@ -287,6 +304,80 @@ export function editOpenCodeConfigPluginRegistration(
     };
   }
   const classification = classified.classification;
+  if (options.operation === "restore") {
+    if (classified.diagnostics.length > 0 && classification === null) {
+      return {
+        text: null,
+        changed: false,
+        classification: null,
+        diagnostics: sortDiagnostics(classified.diagnostics),
+      };
+    }
+    const lockValue = classification.registration.lockValue;
+    if (lockValue === null) {
+      return editFailure(
+        classification,
+        "OPENCODE_CONFIG_EDIT_NOT_OWNED",
+        "No lock-proven OpenCode plugin registration can be restored.",
+        "Restore the lock entry or run init on a clean project.",
+        options.path,
+      );
+    }
+    const formatting = detectFormattingOptions(text);
+    let updated = text;
+    const matching = [...classification.registration.matchingIndexes].sort(
+      (a, b) => b - a,
+    );
+    for (const index of matching) {
+      const removed = removeJsoncArrayEntry(updated, index, formatting);
+      if (removed === null) {
+        return editFailure(
+          classification,
+          "OPENCODE_CONFIG_EDIT_FAILED",
+          "Could not remove a conflicting plugin registration during restore.",
+          "Check the JSONC structure and retry; the original document was not modified.",
+          options.path,
+        );
+      }
+      updated = removed;
+    }
+    const restored = classification.pluginsPresent
+      ? applyJsoncEdit(updated, ["plugins", -1], lockValue, formatting)
+      : applyJsoncEdit(updated, ["plugins"], [lockValue], formatting);
+    if (restored === null) {
+      return editFailure(
+        classification,
+        "OPENCODE_CONFIG_EDIT_FAILED",
+        "Could not restore the lock-proven plugin registration.",
+        "Check the JSONC structure and retry; the original document was not modified.",
+        options.path,
+      );
+    }
+    const verified = classifyOpenCodeConfig(restored, {
+      path: options.path,
+      localPluginPath: options.localPluginPath,
+      managedConfigEntries: options.managedConfigEntries,
+    });
+    if (
+      verified.classification === null ||
+      verified.diagnostics.length > 0 ||
+      verified.classification.registration.status !== "managed"
+    ) {
+      return editFailure(
+        classification,
+        "OPENCODE_CONFIG_EDIT_FAILED",
+        "Restored OpenCode config does not contain the single managed plugin registration.",
+        "Check the JSONC structure and retry; the original document was not modified.",
+        options.path,
+      );
+    }
+    return {
+      text: restored,
+      changed: restored !== text,
+      classification,
+      diagnostics: [],
+    };
+  }
   if (classified.diagnostics.length > 0) {
     return {
       text: null,
