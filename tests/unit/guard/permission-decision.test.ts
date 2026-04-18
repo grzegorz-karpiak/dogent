@@ -128,7 +128,7 @@ function buildDraft(): string {
     "Status: draft",
     "",
     "## Context",
-    "- Sources: docs/initial/IMPLEMENTATION_SPEC.md §12.",
+    "- Sources: SPEC §12.",
     "",
     "## Goal",
     "Evaluate permission edits without overriding base permissions.",

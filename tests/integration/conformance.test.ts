@@ -332,7 +332,7 @@ function buildDraft(
     "Status: draft",
     "",
     "## Context",
-    "- Sources: docs/initial/IMPLEMENTATION_SPEC.md §9.",
+    "- Sources: SPEC §9.",
     "",
     "## Goal",
     "Model workflow inspection and recovery commands.",

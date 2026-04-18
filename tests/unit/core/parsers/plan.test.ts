@@ -18,7 +18,7 @@ interface Section {
 }
 
 const DEFAULT_SECTIONS: Section[] = [
-  { name: "Context", body: "- Sources: docs/initial/IMPLEMENTATION_SPEC.md §7.3." },
+  { name: "Context", body: "- Sources: SPEC §7.3." },
   { name: "Goal", body: GOAL_BODY },
   { name: "Approach", body: APPROACH_BODY },
   { name: "Alternatives Considered", body: null },

@@ -4,3 +4,11 @@
 node_modules/
 dist/
 dist-test/
+
+# local-only working material (never committed)
+docs/
+.opencode/
+opencode.jsonc
+scripts/plan-check.sh
+scripts/ralph.sh
+scripts/triage.sh

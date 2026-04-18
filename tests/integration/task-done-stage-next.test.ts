@@ -211,7 +211,7 @@ function buildDraft(
     "Status: draft",
     "",
     "## Context",
-    "- Sources: docs/initial/IMPLEMENTATION_SPEC.md §9.12.",
+    "- Sources: SPEC §9.12.",
     "",
     "## Goal",
     "Close a verified task.",
