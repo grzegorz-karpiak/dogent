@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T-037: manual live verification against a pinned OpenCode 2.5.1 binary.
+ * Manual live verification against a pinned OpenCode 2.5.1 binary.
  *
  * This check is gated/manual and is never part of the default offline suites.
  * It creates a disposable Dōgent project in a temporary directory, installs it
