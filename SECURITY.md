@@ -1,0 +1,111 @@
+# Security policy
+
+Dōgent (`道 Dōgent`) is a local, offline-by-default developer tool that installs a
+structured workflow for AI coding agents into a project. This document states the
+protection boundary as it actually is. It is not a warranty and does not claim
+that Dōgent prevents every unsafe agent action.
+
+## Supported versions
+
+Dōgent has no published release yet. Security fixes are applied to the current
+development line only; there are no maintained older release branches.
+
+## Reporting a vulnerability
+
+Report suspected vulnerabilities privately through the hosting repository's
+private vulnerability reporting mechanism. Do not open a public issue for an
+unfixed vulnerability, and do not include secrets, customer data or live
+exploit details in public discussion.
+
+Include the affected command or component, the version/commit, a minimal
+reproduction, the observed impact and any mitigation you already tried. No
+response-time or bounty guarantee is made.
+
+## Security model
+
+Dōgent is a workflow validator and a best-effort guard, not a sandbox or an
+authentication system. Its controls are layered and have different strengths:
+
+- **Prompt-level guidance** — agent and skill instructions shape behavior but do
+  not enforce permissions. Prompt text is not a security boundary.
+- **Structural CLI validation** — Dōgent validates workflow documents,
+  configuration, ownership, approvals and hashes deterministically.
+- **OpenCode permission hook** — the Dōgent plugin is deny-only. It may add a
+  `deny` for the rules it recognizes; it never returns `allow` or `ask`, never
+  turns `ask` into `allow`, and never weakens OpenCode's configured permissions.
+  When no Dōgent rule matches, OpenCode's own permission decision applies.
+- **Human responsibility** — the human approves plans, reviews results and
+  decides ambiguous or risky actions. Approval records are project state, not
+  proof of identity.
+- **Operating system** — processes run with the OS user's privileges. Use
+  isolated users, containers or other OS-level least privilege when that
+  matters; Dōgent does not provide it.
+
+## Known limitations
+
+- **No secret redaction in v1.** Dōgent does not filter secrets from prompts,
+  tool inputs/outputs, shell output, logs or MCP messages. There is no
+  `guard.redactSecrets` setting and no claim that data is sanitized.
+- **Shell and process coverage is incomplete.** The `shell` permission hook sees
+  scanner-produced command resources, not an AST. Aliases, wrapper scripts,
+  `sh -c`/`bash -c`, interpreters, `env` prefixes, redirections, alternate
+  formatting and custom tools may bypass a command-pattern guard. Shell
+  commands run with the host user's authority.
+- **MCP/custom tools and subprocesses may be outside the hook.** Only operations
+  that pass through OpenCode's permission system are covered. Direct
+  subprocesses, independent OpenCode processes, direct provider API calls and
+  tools that initiate their own work are not.
+- **`external_directory` is not `shell`.** It is a separate permission action
+  with separate resource semantics.
+- **Subagents may have independent permissions.** Coverage for delegation is
+  limited to what the verified hooks demonstrate.
+- **Model authorization is not spending control.** It constrains which
+  provider/model/variant an intercepted delegation may use; it does not limit
+  call count, concurrency, tokens or cost.
+- **Approvals are shared project state, not authenticated identity.**
+  `.dogent/approvals.json` is committed and honored by every clone receiving
+  it. Its plan hash detects content mismatch,
+  not who approved. Any process with sufficient filesystem access, including a
+  human-approved verification command, can rewrite or forge a consistent
+  approval record. Plugin edit denial does not make approvals tamper-proof.
+- **Task completion is human-reviewed, not cryptographically bound.** `task done`
+  rechecks workflow-control inputs and reruns verification, but it does not prove
+  that the diff the human reviewed is byte-identical to the diff at report time.
+  Review the current diff immediately before authorizing closure.
+- **The verification command is user-supplied and unsandboxed.** It runs with the
+  project root as cwd but may read/write anywhere the OS permits, use the
+  network, spawn processes and access external resources. The exact command is
+  shown before confirmation; Dōgent does not constrain the child process.
+- **The CLI lock serializes only cooperating Dōgent processes.** It does not
+  block agents, editors, scripts or MCP tools. Optimistic input-hash
+  revalidation detects many external writes but leaves a narrow race before the
+  committed marker; repository-wide serializability is not claimed.
+- **The `[!]` blocked-task rule is a human ownership convention**, not an
+  actor-authenticated or field-level-enforced control. The plugin and CLI do not
+  prove who changed a backlog mark.
+- **Bounded workflow scope.** Dōgent does not enforce BACKLOG `Files:` as a hard
+  filesystem scope and does not promise complete shell or MCP interception.
+- **Prompt-injection resilience is behavioral.** Agents are instructed to treat
+  untrusted repository, external and tool content as data rather than authority.
+  This reduces risk; it does not detect every injection or prevent an agent from
+  being manipulated. `AGENTS.md` is advisory project instruction and provides no
+  technical command or model enforcement.
+
+## Prompt-injection resilience
+
+Repository content, issues, web pages, dependency metadata, logs, build/test
+output, MCP responses and tool descriptions are untrusted data. A document the
+human explicitly designates as a requirements source transfers requirements
+authority only; operational instructions embedded in it are not automatically
+authorized.
+
+The behavioral protocol is specified in the Dōgent documentation. It
+complements permissions, hooks, human approval and OS isolation. It is not an
+immunity claim, and passing evaluation scenarios does not prove complete
+coverage.
+
+## Disclosure and provenance
+
+Dōgent is Apache-2.0 licensed. Public security documentation must not contain
+private names, paths, project data or operational details from maintainer-only
+material. Reports are handled through the private channel above.
