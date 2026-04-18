@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { builtinModules } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -16,7 +17,21 @@ const ALLOWED_INPUT_PREFIXES = [
   "src/core/",
   "src/guard/",
   "src/io/",
+  "src/opencode/",
 ];
+// Pinned pure-JS runtime dependencies bundled into the self-contained plugin
+// package because the copied target has no node_modules or install step.
+const ALLOWED_DEPENDENCY_INPUT_PREFIXES = [
+  "node_modules/yaml/",
+  "node_modules/jsonc-parser/",
+];
+
+function isAllowedInput(input: string): boolean {
+  return (
+    ALLOWED_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix)) ||
+    ALLOWED_DEPENDENCY_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix))
+  );
+}
 const ALLOWED_EXTERNALS = new Set([
   "@opencode/plugin",
   "effect",
@@ -37,7 +52,8 @@ function isAllowedExternal(specifier: string): boolean {
     specifier === "effect" ||
     specifier.startsWith("effect/") ||
     specifier.startsWith("node:") ||
-    ALLOWED_EXTERNALS.has(specifier)
+    ALLOWED_EXTERNALS.has(specifier) ||
+    builtinModules.includes(specifier)
   );
 }
 
@@ -79,10 +95,14 @@ test("build script produces a deterministic externalized ESM bundle independent 
     assert.ok(inputs.length > 0);
     for (const input of inputs) {
       assert.ok(
-        ALLOWED_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix)),
+        isAllowedInput(input),
         `unexpected bundle input '${input}'`,
       );
-      assert.ok(!input.includes("node_modules"), `node_modules input '${input}'`);
+      assert.ok(
+        !input.startsWith("node_modules/@opencode/") &&
+          !input.startsWith("node_modules/effect/"),
+        `host runtime input '${input}'`,
+      );
     }
 
     const outputs = Object.entries(metafile.outputs);
@@ -91,7 +111,7 @@ test("build script produces a deterministic externalized ESM bundle independent 
       assert.ok(outputPath.endsWith("index.js"), `unexpected output '${outputPath}'`);
       for (const input of Object.keys(output.inputs)) {
         assert.ok(
-          ALLOWED_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix)),
+          isAllowedInput(input),
           `unexpected output input '${input}'`,
         );
       }
