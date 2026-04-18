@@ -12,3 +12,5 @@ opencode.jsonc
 scripts/plan-check.sh
 scripts/ralph.sh
 scripts/triage.sh
+AGENTS.md
+tests/ruleset/agents-mandate.md
