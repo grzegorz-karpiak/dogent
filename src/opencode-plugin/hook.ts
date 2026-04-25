@@ -13,7 +13,7 @@ import {
   type GuardCategory,
 } from "../guard/audit.js";
 import { evaluatePermissionEvent } from "../guard/permission-decision.js";
-import { evaluateShellPermission } from "../guard/shell.js";
+import { evaluateShellDecision } from "../guard/shell.js";
 import { ensureDirectorySafe, resolveContainedPath } from "../io/fs-safe.js";
 import { loadTrustedState, PLUGIN_TRUST_RULE_ID, type TrustResult } from "./trust.js";
 import { resolveWorkspace, type WorkspaceResolution } from "./workspace.js";
@@ -143,6 +143,7 @@ export function handlePermissionEvent(
 ): void {
   const action = typeof event.action === "string" ? event.action : "";
   if (action !== "edit" && action !== "shell") return;
+  if (event.effect === "deny") return;
 
   let decision: PluginDenyDecision | null = null;
   let root: string | null = null;
@@ -150,7 +151,7 @@ export function handlePermissionEvent(
 
   if (action === "shell") {
     try {
-      const shell = evaluateShellPermission(event);
+      const shell = evaluateShellDecision(event);
       if (shell !== undefined) {
         decision = {
           effect: "deny",

@@ -4,6 +4,7 @@ export const GUARD_AUDIT_CATEGORIES = [
   "plan-gate",
   "config-validation",
   "human-only-shell",
+  "shell-safety",
   "invalid-resource",
   "no-decision",
 ] as const;

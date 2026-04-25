@@ -17,6 +17,7 @@ test("exposes the closed audit categories and record keys", () => {
     "plan-gate",
     "config-validation",
     "human-only-shell",
+    "shell-safety",
     "invalid-resource",
     "no-decision",
   ]);
@@ -99,6 +100,31 @@ test("ignores extra properties so sensitive payloads never leak", () => {
   assert.ok(!text.includes("secret"));
   assert.ok(!text.includes("SECRET_"));
   assert.deepEqual(Object.keys(record), [...AUDIT_RECORD_KEYS]);
+});
+
+test("records shell-safety denials with only the sanitized five fields", () => {
+  const input = {
+    timestamp: TIMESTAMP,
+    action: "shell",
+    result: "deny" as const,
+    ruleId: "SHELL_DISK_FORMAT",
+    category: "shell-safety" as const,
+    resource: "mkfs.ext4 /dev/sdz",
+    message: "dogent: shell command is denied by Shell Command Safety (SHELL_DISK_FORMAT)",
+  };
+  const record = createAuditRecord(input);
+  assert.deepEqual(record, {
+    timestamp: TIMESTAMP,
+    action: "shell",
+    result: "deny",
+    ruleId: "SHELL_DISK_FORMAT",
+    category: "shell-safety",
+  });
+  assert.deepEqual(Object.keys(record), [...AUDIT_RECORD_KEYS]);
+  const line = formatAuditRecord(input);
+  assert.ok(!line.includes("mkfs.ext4"));
+  assert.ok(!line.includes("/dev/sdz"));
+  assert.ok(!line.includes("denied by Shell Command Safety"));
 });
 
 test("rejects malformed action, result, ruleId and category values", () => {

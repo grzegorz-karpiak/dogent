@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   HUMAN_ONLY_COMMANDS,
   classifyHumanOnlyResource,
+  evaluateShellDecision,
   evaluateShellPermission,
 } from "../../../src/guard/shell.js";
 
@@ -214,4 +215,86 @@ test("derived message never includes raw resource text", () => {
   assert.ok(decision !== undefined);
   assert.ok(!decision.message.includes("super-secret-value"));
   assert.equal(decision.message.includes("sync"), true);
+});
+
+test("combined shell decision covers human-only and shell-safety rules deterministically", () => {
+  const humanOnly = evaluateShellDecision({
+    action: "shell",
+    resources: ["npx --no-install dogent sync"],
+    agent: "build",
+    effect: "ask",
+  });
+  assert.equal(humanOnly?.ruleId, "GUARD_HUMAN_ONLY_SHELL");
+  assert.equal(humanOnly?.category, "human-only-shell");
+
+  const diskFormat = evaluateShellDecision({
+    action: "shell",
+    resources: ["echo ok", "mkfs.ext4 /dev/sdz"],
+    agent: "dogent-executor",
+    effect: "allow",
+  });
+  assert.deepEqual(diskFormat, {
+    effect: "deny",
+    ruleId: "SHELL_DISK_FORMAT",
+    category: "shell-safety",
+    message:
+      "dogent: shell command is denied by Shell Command Safety (SHELL_DISK_FORMAT)",
+  });
+
+  const rawWrite = evaluateShellDecision({
+    action: "shell",
+    resources: ["dd if=/dev/zero of=/dev/sdz bs=1M"],
+    agent: "dogent-executor",
+    effect: "ask",
+  });
+  assert.equal(rawWrite?.ruleId, "SHELL_RAW_DEVICE_WRITE");
+  assert.equal(rawWrite?.category, "shell-safety");
+
+  const both = evaluateShellDecision({
+    action: "shell",
+    resources: ["mkfs.ext4 /dev/sdz", "npx --no-install dogent sync"],
+    agent: "dogent-executor",
+    effect: "allow",
+  });
+  assert.equal(both?.ruleId, "GUARD_HUMAN_ONLY_SHELL");
+});
+
+test("combined shell decision leaves benign, malformed and non-shell events without a decision", () => {
+  const benign = {
+    action: "shell",
+    resources: ["git status", "dd if=/dev/zero of=/dev/null"],
+    agent: "dogent-executor",
+    effect: "allow",
+  };
+  const benignBefore = JSON.stringify(benign);
+  assert.equal(evaluateShellDecision(benign), undefined);
+  assert.equal(JSON.stringify(benign), benignBefore);
+
+  for (const event of [
+    null,
+    undefined,
+    "shell",
+    42,
+    [],
+    { action: "shell" },
+    { action: "shell", resources: null },
+    { action: "shell", resources: "mkfs.ext4 /dev/sdz" },
+    { action: "shell", resources: [42, null] },
+    { action: "edit", resources: ["mkfs.ext4 /dev/sdz"] },
+    { action: "bash", resources: ["mkfs.ext4 /dev/sdz"] },
+  ]) {
+    const before = JSON.stringify(event);
+    assert.equal(evaluateShellDecision(event), undefined);
+    assert.equal(JSON.stringify(event), before);
+  }
+
+  const matched = evaluateShellDecision({
+    action: "shell",
+    resources: ["dd if=image of=/dev/sdz", "mkfs.ext4 /dev/sdz"],
+    agent: "dogent-executor",
+    effect: "allow",
+  });
+  assert.equal(matched?.effect, "deny");
+  assert.notEqual(matched?.effect, "allow");
+  assert.notEqual(matched?.effect, "ask");
 });

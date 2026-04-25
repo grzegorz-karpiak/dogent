@@ -475,3 +475,78 @@ test("audit log stays off when disabled and refuses symlinked destinations", () 
   assert.equal(denied.effect, "deny");
   assert.equal(readFileSync(target, "utf8"), "");
 });
+
+test("shell safety tightens base allow and ask while leaving deny and benign commands unchanged", () => {
+  const root = createProject();
+  for (const effect of ["allow", "ask"] as const) {
+    const disk = shellEvent(["echo ok", "mkfs.ext4 /dev/sdz"], "dogent-executor", effect);
+    const resourcesBefore = [...disk.resources];
+    handlePermissionEvent(disk, root);
+    assert.equal(disk.effect, "deny");
+    assert.equal(
+      disk.message,
+      "dogent: shell command is denied by Shell Command Safety (SHELL_DISK_FORMAT)",
+    );
+    assert.deepEqual(disk.resources, resourcesBefore);
+
+    const raw = shellEvent(
+      ["dd if=/dev/zero of=/dev/sdz bs=1M"],
+      "dogent-planner",
+      effect,
+    );
+    handlePermissionEvent(raw, root);
+    assert.equal(raw.effect, "deny");
+    assert.equal(
+      raw.message,
+      "dogent: shell command is denied by Shell Command Safety (SHELL_RAW_DEVICE_WRITE)",
+    );
+
+    const benign = shellEvent(
+      ["git status", "dd if=/dev/zero of=/dev/null", "echo mkfs.ext4 /dev/sdz"],
+      "dogent-executor",
+      effect,
+    );
+    handlePermissionEvent(benign, root);
+    assert.equal(benign.effect, effect);
+    assert.equal(benign.message, undefined);
+  }
+
+  const alreadyDenied = shellEvent(["mkfs.ext4 /dev/sdz"], "dogent-executor", "deny");
+  const deniedBefore = JSON.stringify(alreadyDenied);
+  handlePermissionEvent(alreadyDenied, root);
+  assert.equal(JSON.stringify(alreadyDenied), deniedBefore);
+
+  const missingWorkspace = shellEvent(["dd if=image of=/dev/sdz"], "dogent-executor", "ask");
+  handlePermissionEvent(missingWorkspace, tempDir());
+  assert.equal(missingWorkspace.effect, "deny");
+
+  const bash = { action: "bash", agent: "custom", resources: ["mkfs.ext4 /dev/sdz"], effect: "allow" } as PermissionEvent;
+  const bashBefore = JSON.stringify(bash);
+  handlePermissionEvent(bash, root);
+  assert.equal(JSON.stringify(bash), bashBefore);
+});
+
+test("shell safety audit records rule ID and category without command text", () => {
+  const root = createProject({ guardEnabled: true, auditLog: true });
+  const matched = shellEvent(["mkfs.ext4 /dev/sdz --token super-secret-value"], "dogent-executor", "allow");
+  handlePermissionEvent(matched, root, { now: NOW });
+  const log = readFileSync(join(root, ".dogent/audit.log"), "utf8");
+  const lines = log.trim().split("\n");
+  assert.equal(lines.length, 1);
+  assert.deepEqual(JSON.parse(lines[0]), {
+    timestamp: "2026-12-21T12:00:00.000Z",
+    action: "shell",
+    result: "deny",
+    ruleId: "SHELL_DISK_FORMAT",
+    category: "shell-safety",
+  });
+  assert.ok(!log.includes("mkfs"));
+  assert.ok(!log.includes("/dev/sdz"));
+  assert.ok(!log.includes("super-secret-value"));
+
+  const disabled = createProject();
+  const quiet = shellEvent(["mkfs.ext4 /dev/sdz"], "dogent-executor", "allow");
+  handlePermissionEvent(quiet, disabled, { now: NOW });
+  assert.equal(quiet.effect, "deny");
+  assert.equal(existsSync(join(disabled, ".dogent/audit.log")), false);
+});

@@ -260,6 +260,8 @@ test("exposes the closed guard rule list and workflow document paths", () => {
     "GUARD_PLAN_GATE_DENIED",
     "GUARD_CONFIG_INVALID",
     "GUARD_HUMAN_ONLY_SHELL",
+    "SHELL_DISK_FORMAT",
+    "SHELL_RAW_DEVICE_WRITE",
   ]);
   assert.deepEqual(WORKFLOW_DOCUMENT_PATHS, [
     "docs/ROADMAP.md",
@@ -565,6 +567,64 @@ test("literal shell action maps the human-only classifier and never path-normali
     snapshot,
   );
   assert.equal(benign, null);
+});
+
+test("literal shell action maps shell-safety deny-only decisions", () => {
+  const snapshot = makeSnapshot({
+    gateEnabled: false,
+    config: "{ invalid",
+  });
+
+  const disk = evaluatePermissionEvent(
+    {
+      action: "shell",
+      agent: "dogent-executor",
+      resources: ["echo ok", "mkfs.ext4 /dev/sdz"],
+      effect: "allow",
+    },
+    snapshot,
+  );
+  expectDeny(disk, "SHELL_DISK_FORMAT");
+  assert.equal(disk.category, "shell-safety");
+  assert.deepEqual(disk.diagnosticCodes, []);
+  assert.ok(!("command" in disk));
+  assert.equal(
+    disk.message,
+    "dogent: shell command is denied by Shell Command Safety (SHELL_DISK_FORMAT)",
+  );
+
+  const raw = evaluatePermissionEvent(
+    {
+      action: "shell",
+      agent: "build",
+      resources: ["dd if=/dev/zero of=./image.bin", "dd of=/dev/sdz if=/dev/zero"],
+      effect: "ask",
+    },
+    snapshot,
+  );
+  expectDeny(raw, "SHELL_RAW_DEVICE_WRITE");
+  assert.equal(raw.category, "shell-safety");
+  assert.equal(
+    raw.message,
+    "dogent: shell command is denied by Shell Command Safety (SHELL_RAW_DEVICE_WRITE)",
+  );
+
+  for (const resources of [
+    ["git status"],
+    ["dd if=/dev/zero of=/dev/null"],
+    ["echo mkfs.ext4 /dev/sdz"],
+  ]) {
+    const benign = evaluatePermissionEvent(
+      {
+        action: "shell",
+        agent: "dogent-executor",
+        resources,
+        effect: "allow",
+      },
+      snapshot,
+    );
+    assert.equal(benign, null, resources.join(" "));
+  }
 });
 
 test("non-edit and non-shell actions are no-ops and never return allow or ask", () => {

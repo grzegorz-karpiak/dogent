@@ -8,7 +8,7 @@ import {
   buildProtectedPathSet,
   classifyProtectedPath,
 } from "./protected-paths.js";
-import { evaluateShellPermission } from "./shell.js";
+import { evaluateShellDecision } from "./shell.js";
 
 export const GUARD_RULE_IDS = [
   "GUARD_INVALID_RESOURCE",
@@ -20,6 +20,8 @@ export const GUARD_RULE_IDS = [
   "GUARD_PLAN_GATE_DENIED",
   "GUARD_CONFIG_INVALID",
   "GUARD_HUMAN_ONLY_SHELL",
+  "SHELL_DISK_FORMAT",
+  "SHELL_RAW_DEVICE_WRITE",
 ] as const;
 
 export type GuardRuleId = (typeof GUARD_RULE_IDS)[number];
@@ -134,15 +136,24 @@ export function evaluatePermissionEvent(
   if (!isRecord(event)) return null;
 
   if (event.action === "shell") {
-    const shell = evaluateShellPermission(event);
+    const shell = evaluateShellDecision(event);
     if (shell === undefined) return null;
+    if (shell.category === "human-only-shell") {
+      return {
+        effect: "deny",
+        ruleId: "GUARD_HUMAN_ONLY_SHELL",
+        category: "human-only-shell",
+        message: shell.message,
+        diagnosticCodes: [],
+        command: shell.command,
+      };
+    }
     return {
       effect: "deny",
-      ruleId: "GUARD_HUMAN_ONLY_SHELL",
-      category: "human-only-shell",
+      ruleId: shell.ruleId,
+      category: shell.category,
       message: shell.message,
       diagnosticCodes: [],
-      command: shell.command,
     };
   }
 

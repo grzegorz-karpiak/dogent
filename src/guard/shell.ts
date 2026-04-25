@@ -1,3 +1,8 @@
+import {
+  evaluateShellSafety,
+  type ShellSafetyDenyDecision,
+} from "./shell-safety.js";
+
 export const HUMAN_ONLY_COMMANDS = [
   "plan approve",
   "plan revise",
@@ -85,4 +90,21 @@ export function evaluateShellPermission(
     }
   }
   return undefined;
+}
+
+export type ShellGuardDecision = ShellDenyDecision | ShellSafetyDenyDecision;
+
+/**
+ * Evaluates the literal `shell` action across the human-only classifier and
+ * Shell Command Safety rules. Human-only takes precedence; any internal error
+ * produces no decision so OpenCode's base permission stays authoritative.
+ */
+export function evaluateShellDecision(
+  event: unknown,
+): ShellGuardDecision | undefined {
+  try {
+    return evaluateShellPermission(event) ?? evaluateShellSafety(event);
+  } catch {
+    return undefined;
+  }
 }
