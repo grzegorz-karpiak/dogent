@@ -17,7 +17,10 @@ import { serializeApprovals } from "../../../src/core/serializers/approvals.js";
 import { serializeApprovedPlan } from "../../../src/core/serializers/workflow.js";
 import plugin from "../../../src/opencode-plugin/index.js";
 import {
+  handleExecuteBeforeEvent,
   handlePermissionEvent,
+  type ExecuteBeforeContext,
+  type ExecuteBeforeEvent,
   type PermissionEvent,
 } from "../../../src/opencode-plugin/hook.js";
 import { resolveWorkspace } from "../../../src/opencode-plugin/workspace.js";
@@ -254,6 +257,59 @@ function shellEvent(
   return { action: "shell", agent, resources, effect };
 }
 
+function modelContext(options: {
+  root: string;
+  agentModels?: Record<string, unknown>;
+  sessionModels?: Record<string, unknown>;
+  agentErrors?: string[];
+  sessionErrors?: string[];
+  calls?: string[];
+  wrapData?: boolean;
+}): ExecuteBeforeContext {
+  const {
+    root,
+    agentModels = {},
+    sessionModels = {},
+    agentErrors = [],
+    sessionErrors = [],
+    calls,
+    wrapData = true,
+  } = options;
+  return {
+    locationDirectory: root,
+    getAgent: async (agentID) => {
+      const id = String(agentID);
+      calls?.push(`agent:${id}`);
+      if (agentErrors.includes(id)) throw new Error("agent lookup failed");
+      const info = Object.prototype.hasOwnProperty.call(agentModels, id)
+        ? { model: agentModels[id] }
+        : {};
+      return wrapData ? { data: info } : info;
+    },
+    getSession: async (sessionID) => {
+      const id = String(sessionID);
+      calls?.push(`session:${id}`);
+      if (sessionErrors.includes(id)) throw new Error("session lookup failed");
+      const info = Object.prototype.hasOwnProperty.call(sessionModels, id)
+        ? { model: sessionModels[id] }
+        : {};
+      return wrapData ? { data: info } : info;
+    },
+  };
+}
+
+function subagentEvent(
+  input: Record<string, unknown>,
+  options: { sessionID?: string; agent?: string } = {},
+): ExecuteBeforeEvent {
+  return {
+    tool: "subagent",
+    sessionID: options.sessionID ?? "parent-session",
+    agent: options.agent ?? "dogent-executor",
+    input,
+  };
+}
+
 test("workspace resolution finds the nearest installed root and fails closed", () => {
   const root = createProject();
   const nested = join(root, "packages/app");
@@ -297,11 +353,14 @@ test("each worktree with its own config and lock resolves independently", () => 
   assert.notEqual(firstResult.root, secondResult.root);
 });
 
-test("plugin setup registers the evaluate hook and disposes it", async () => {
+test("plugin setup registers both hooks and disposes them", async () => {
   const root = createProject();
   let registeredName = "";
   let callback: ((event: PermissionEvent) => void) | undefined;
+  let toolRegisteredName = "";
+  let toolCallback: ((event: ExecuteBeforeEvent) => Promise<void> | void) | undefined;
   let disposed = false;
+  let toolDisposed = false;
   const ctx = {
     location: { directory: root },
     permission: {
@@ -311,10 +370,32 @@ test("plugin setup registers the evaluate hook and disposes it", async () => {
         return { dispose: async () => { disposed = true; } };
       },
     },
+    tool: {
+      hook: async (
+        name: string,
+        cb: (event: ExecuteBeforeEvent) => Promise<void> | void,
+      ) => {
+        toolRegisteredName = name;
+        toolCallback = cb;
+        return { dispose: async () => { toolDisposed = true; } };
+      },
+    },
+    agent: {
+      get: async () => ({
+        data: { model: { providerID: "opencode", id: "glm-5.3-flash" } },
+      }),
+    },
+    session: {
+      get: async () => ({
+        data: { model: { providerID: "opencode", id: "glm-5.3-flash" } },
+      }),
+    },
   };
   const cleanup = await plugin.setup(ctx as never);
   assert.equal(registeredName, "evaluate");
   assert.equal(typeof callback, "function");
+  assert.equal(toolRegisteredName, "execute.before");
+  assert.equal(typeof toolCallback, "function");
 
   const permitted = editEvent(["src/app.ts"]);
   callback?.(permitted);
@@ -324,9 +405,27 @@ test("plugin setup registers the evaluate hook and disposes it", async () => {
   callback?.(denied);
   assert.equal(denied.effect, "deny");
 
+  const untouched = {
+    tool: "read",
+    sessionID: "parent-session",
+    agent: "dogent-executor",
+    input: { model: "other/model" },
+  } as ExecuteBeforeEvent;
+  await toolCallback?.(untouched);
+  assert.deepEqual(untouched.input, { model: "other/model" });
+
+  const rejected = subagentEvent({ agent: "dogent-executor", model: "other/model" });
+  await assert.rejects(
+    async () => {
+      await toolCallback?.(rejected);
+    },
+    /SUBAGENT_MODEL_DENIED/,
+  );
+
   assert.equal(typeof cleanup, "function");
   await cleanup?.();
   assert.equal(disposed, true);
+  assert.equal(toolDisposed, true);
 });
 
 test("permitted planner and executor edits never override base allow, ask or deny", () => {
@@ -549,4 +648,452 @@ test("shell safety audit records rule ID and category without command text", () 
   handlePermissionEvent(quiet, disabled, { now: NOW });
   assert.equal(quiet.effect, "deny");
   assert.equal(existsSync(join(disabled, ".dogent/audit.log")), false);
+});
+
+test("subagent model guard accepts no override and exact trusted overrides without mutation", async () => {
+  const root = createProject();
+  const calls: string[] = [];
+  const ctx = modelContext({
+    root,
+    calls,
+    agentModels: {
+      "dogent-executor": { providerID: "opencode", id: "glm-5.3-flash" },
+    },
+    sessionModels: {
+      "parent-session": { providerID: "opencode", id: "parent-model" },
+    },
+  });
+
+  const noOverride = subagentEvent({
+    agent: "dogent-executor",
+    description: "delegate",
+    prompt: "secret prompt",
+  });
+  const noOverrideBefore = JSON.stringify(noOverride);
+  await handleExecuteBeforeEvent(noOverride, ctx);
+  assert.equal(JSON.stringify(noOverride), noOverrideBefore);
+  assert.deepEqual(calls, []);
+
+  const otherTool = {
+    tool: "read",
+    sessionID: "parent-session",
+    agent: "dogent-executor",
+    input: { model: "other/model" },
+  } as ExecuteBeforeEvent;
+  await handleExecuteBeforeEvent(otherTool, ctx);
+  assert.deepEqual(otherTool.input, { model: "other/model" });
+  assert.deepEqual(calls, []);
+
+  const exact = subagentEvent({
+    agent: "dogent-executor",
+    model: "opencode/glm-5.3-flash",
+  });
+  const exactBefore = JSON.stringify(exact);
+  await handleExecuteBeforeEvent(exact, ctx);
+  assert.equal(JSON.stringify(exact), exactBefore);
+  assert.deepEqual(calls, ["agent:dogent-executor"]);
+
+  const withDefault = subagentEvent({
+    agent: "dogent-executor",
+    model: "opencode/glm-5.3-flash#default",
+  });
+  await handleExecuteBeforeEvent(withDefault, ctx);
+  assert.equal(
+    (withDefault.input as Record<string, unknown>).model,
+    "opencode/glm-5.3-flash#default",
+  );
+});
+
+test("trusted fallback and variant comparison deny mismatches without rewriting model", async () => {
+  const root = createProject();
+  const calls: string[] = [];
+  const ctx = modelContext({
+    root,
+    calls,
+    sessionModels: {
+      "parent-session": { providerID: "opencode", id: "parent-model", variant: "default" },
+    },
+  });
+
+  const inherited = subagentEvent({
+    agent: "dogent-executor",
+    model: "opencode/parent-model",
+  });
+  const inheritedBefore = JSON.stringify(inherited);
+  await handleExecuteBeforeEvent(inherited, ctx);
+  assert.equal(JSON.stringify(inherited), inheritedBefore);
+  assert.deepEqual(calls, ["agent:dogent-executor", "session:parent-session"]);
+
+  const mismatch = subagentEvent({
+    agent: "dogent-executor",
+    prompt: "SECRET PROMPT",
+    model: "other/parent-model",
+  });
+  const mismatchBefore = JSON.stringify(mismatch);
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(mismatch, ctx),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(
+        error.message,
+        "dogent: subagent model invocation is denied for 'dogent-executor' (SUBAGENT_MODEL_DENIED, unauthorized-override)",
+      );
+      return true;
+    },
+  );
+  assert.equal(JSON.stringify(mismatch), mismatchBefore);
+
+  const variantCtx = modelContext({
+    root,
+    agentModels: {
+      "dogent-executor": {
+        providerID: "opencode",
+        id: "glm-5.3-flash",
+        variant: "fast",
+      },
+    },
+  });
+  await handleExecuteBeforeEvent(
+    subagentEvent({ agent: "dogent-executor", model: "opencode/glm-5.3-flash#fast" }),
+    variantCtx,
+  );
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "opencode/glm-5.3-flash#slow" }),
+        variantCtx,
+      ),
+    /SUBAGENT_MODEL_DENIED/,
+  );
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "opencode/glm-5.3-flash" }),
+        variantCtx,
+      ),
+    /SUBAGENT_MODEL_DENIED/,
+  );
+});
+
+test("untrusted or unreadable configured sources deny explicit overrides only", async () => {
+  const root = createProject();
+  const untrustedCtx = modelContext({
+    root,
+    agentModels: {
+      "custom-agent": { providerID: "opencode", id: "glm-5.3-flash" },
+    },
+    sessionModels: {
+      "parent-session": { providerID: "opencode", id: "glm-5.3-flash" },
+    },
+  });
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "custom-agent", model: "opencode/glm-5.3-flash" }),
+        untrustedCtx,
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED.*|SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+  await handleExecuteBeforeEvent(subagentEvent({ agent: "custom-agent" }), untrustedCtx);
+
+  const failedAgent = modelContext({
+    root,
+    agentErrors: ["dogent-executor"],
+    sessionModels: {
+      "parent-session": { providerID: "opencode", id: "parent-model" },
+    },
+  });
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "opencode/parent-model" }),
+        failedAgent,
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+
+  const malformedAgent = modelContext({
+    root,
+    agentModels: {
+      "dogent-executor": { providerID: "opencode", id: "" },
+    },
+  });
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "opencode/glm-5.3-flash" }),
+        malformedAgent,
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+
+  const failedSession = modelContext({
+    root,
+    sessionErrors: ["parent-session"],
+  });
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "opencode/parent-model" }),
+        failedSession,
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+
+  const missingWorkspace = modelContext({ root: tempDir() });
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "opencode/glm-5.3-flash" }),
+        missingWorkspace,
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+  await handleExecuteBeforeEvent(subagentEvent({ agent: "dogent-executor" }), missingWorkspace);
+
+  const unsafeId = subagentEvent({
+    agent: "../evil",
+    model: "opencode/glm-5.3-flash",
+  });
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(unsafeId, untrustedCtx),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /'unknown'/);
+      assert.ok(!error.message.includes("../evil"));
+      return true;
+    },
+  );
+});
+
+test("unresolvable overrides deny with sanitized messages and unchanged input", async () => {
+  const root = createProject();
+  const ctx = modelContext({
+    root,
+    agentModels: {
+      "dogent-executor": { providerID: "opencode", id: "glm-5.3-flash" },
+    },
+  });
+
+  const raw = "SECRET-CANARY not a model";
+  const event = subagentEvent({ agent: "dogent-executor", model: raw });
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(event, ctx),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(
+        error.message,
+        "dogent: subagent model invocation is denied for 'dogent-executor' (SUBAGENT_MODEL_UNRESOLVABLE, unresolved-override)",
+      );
+      assert.ok(!error.message.includes("SECRET-CANARY"));
+      return true;
+    },
+  );
+  assert.equal((event.input as Record<string, unknown>).model, raw);
+
+  const unsafeTarget = subagentEvent({ agent: "bad id", model: "not-a-model" });
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(unsafeTarget, ctx),
+    (error: unknown) => {
+      assert.ok(error instanceof Error);
+      assert.equal(
+        error.message,
+        "dogent: subagent model invocation is denied for 'unknown' (SUBAGENT_MODEL_UNRESOLVABLE, unresolved-override)",
+      );
+      assert.ok(!error.message.includes("bad id"));
+      return true;
+    },
+  );
+
+  for (const value of [42, null, "", "provider/model#a#b", "provider/model#"]) {
+    const bad = subagentEvent({ agent: "dogent-executor", model: value });
+    await assert.rejects(
+      () => handleExecuteBeforeEvent(bad, ctx),
+      /SUBAGENT_MODEL_UNRESOLVABLE/,
+    );
+    assert.ok(Object.prototype.hasOwnProperty.call(bad.input, "model"));
+  }
+
+  const presentUndefined = subagentEvent({ agent: "dogent-executor", model: undefined });
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(presentUndefined, ctx),
+    /SUBAGENT_MODEL_UNRESOLVABLE/,
+  );
+  assert.ok(Object.prototype.hasOwnProperty.call(presentUndefined.input, "model"));
+});
+
+test("nested delegation at depth two reaches the same execute.before checks", async () => {
+  const root = createProject();
+  const calls: string[] = [];
+  const ctx = modelContext({
+    root,
+    calls,
+    sessionModels: {
+      "root-session": { providerID: "opencode", id: "root-model", variant: "default" },
+      "child-session": { providerID: "opencode", id: "child-model", variant: "default" },
+    },
+  });
+
+  const rootCall = subagentEvent(
+    { agent: "dogent-planner", model: "other/root-model" },
+    { sessionID: "root-session" },
+  );
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(rootCall, ctx),
+    /SUBAGENT_MODEL_DENIED/,
+  );
+
+  const childAllowed = subagentEvent(
+    { agent: "dogent-planner", model: "opencode/child-model" },
+    { sessionID: "child-session", agent: "dogent-planner" },
+  );
+  const childBefore = JSON.stringify(childAllowed);
+  await handleExecuteBeforeEvent(childAllowed, ctx);
+  assert.equal(JSON.stringify(childAllowed), childBefore);
+
+  const childDenied = subagentEvent(
+    { agent: "dogent-planner", model: "opencode/root-model" },
+    { sessionID: "child-session", agent: "dogent-planner" },
+  );
+  await assert.rejects(
+    () => handleExecuteBeforeEvent(childDenied, ctx),
+    /SUBAGENT_MODEL_DENIED/,
+  );
+
+  assert.deepEqual(calls, [
+    "agent:dogent-planner",
+    "session:root-session",
+    "agent:dogent-planner",
+    "session:child-session",
+    "agent:dogent-planner",
+    "session:child-session",
+  ]);
+});
+
+test("subagent model authorization logs sanitized records only under audit switches", async () => {
+  const root = createProject({ guardEnabled: true, auditLog: true });
+  const ctx = modelContext({
+    root,
+    agentModels: {
+      "dogent-executor": { providerID: "opencode", id: "glm-5.3-flash" },
+    },
+    sessionModels: {
+      "parent-session": { providerID: "opencode", id: "parent-secret-model" },
+    },
+  });
+
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({
+          agent: "dogent-executor",
+          prompt: "TOP SECRET PROMPT",
+          description: "SECRET DESCRIPTION",
+          model: "spike-alt/model-x",
+        }),
+        ctx,
+        { now: NOW },
+      ),
+    /SUBAGENT_MODEL_DENIED/,
+  );
+  await handleExecuteBeforeEvent(
+    subagentEvent({ agent: "dogent-executor", model: "opencode/glm-5.3-flash" }),
+    ctx,
+    { now: NOW },
+  );
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "bad id", model: "opencode/secret-canary#bad#bad" }),
+        ctx,
+        { now: NOW },
+      ),
+    /SUBAGENT_MODEL_UNRESOLVABLE/,
+  );
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "custom-agent", model: "opencode/glm-5.3-flash" }),
+        ctx,
+        { now: NOW },
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+
+  const log = readFileSync(join(root, ".dogent/audit.log"), "utf8");
+  const lines = log.trim().split("\n").map((line) => JSON.parse(line));
+  assert.equal(lines.length, 4);
+  assert.deepEqual(lines[0], {
+    timestamp: "2026-12-21T12:00:00.000Z",
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_DENIED",
+    category: "model-authorization",
+    subagentId: "dogent-executor",
+    reason: "unauthorized-override",
+    requestedModel: "spike-alt/model-x",
+  });
+  assert.deepEqual(lines[1], {
+    timestamp: "2026-12-21T12:00:00.000Z",
+    action: "subagent",
+    result: "no-decision",
+    ruleId: null,
+    category: "no-decision",
+  });
+  assert.deepEqual(lines[2], {
+    timestamp: "2026-12-21T12:00:00.000Z",
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_UNRESOLVABLE",
+    category: "model-authorization",
+    reason: "unresolved-override",
+  });
+  assert.deepEqual(lines[3], {
+    timestamp: "2026-12-21T12:00:00.000Z",
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_EXPECTED_UNRESOLVED",
+    category: "model-authorization",
+    subagentId: "custom-agent",
+    reason: "unresolved-override",
+    requestedModel: "opencode/glm-5.3-flash",
+  });
+  assert.ok(!log.includes("TOP SECRET PROMPT"));
+  assert.ok(!log.includes("SECRET DESCRIPTION"));
+  assert.ok(!log.includes("secret-canary"));
+  assert.ok(!log.includes("parent-secret-model"));
+  assert.ok(!log.includes("bad id"));
+
+  const quiet = createProject();
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "other/model" }),
+        modelContext({ root: quiet }),
+        { now: NOW },
+      ),
+    /SUBAGENT_MODEL_EXPECTED_UNRESOLVED/,
+  );
+  assert.equal(existsSync(join(quiet, ".dogent/audit.log")), false);
+
+  const linkedRoot = createProject({ guardEnabled: true, auditLog: true });
+  const target = join(tempDir(), "outside.log");
+  writeFileSync(target, "");
+  mkdirSync(join(linkedRoot, ".dogent"), { recursive: true });
+  symlinkSync(target, join(linkedRoot, ".dogent/audit.log"));
+  await assert.rejects(
+    () =>
+      handleExecuteBeforeEvent(
+        subagentEvent({ agent: "dogent-executor", model: "other/model" }),
+        modelContext({
+          root: linkedRoot,
+          agentModels: {
+            "dogent-executor": { providerID: "opencode", id: "glm-5.3-flash" },
+          },
+        }),
+        { now: NOW },
+      ),
+    /SUBAGENT_MODEL_DENIED/,
+  );
+  assert.equal(readFileSync(target, "utf8"), "");
 });
