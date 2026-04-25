@@ -14,3 +14,10 @@ scripts/ralph.sh
 scripts/triage.sh
 AGENTS.md
 tests/ruleset/agents-mandate.md
+
+# dogent:begin
+/.dogent/backups/
+/.dogent/transactions/
+/.dogent/cli.lock
+/.dogent/audit.log
+# dogent:end
