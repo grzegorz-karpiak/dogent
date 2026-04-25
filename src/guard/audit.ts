@@ -5,6 +5,7 @@ export const GUARD_AUDIT_CATEGORIES = [
   "config-validation",
   "human-only-shell",
   "shell-safety",
+  "model-authorization",
   "invalid-resource",
   "no-decision",
 ] as const;
@@ -23,12 +24,28 @@ export const AUDIT_RECORD_KEYS = [
   "category",
 ] as const;
 
+export const MODEL_AUTHORIZATION_AUDIT_KEYS = [
+  "subagentId",
+  "reason",
+  "requestedModel",
+] as const;
+
+export const AUDIT_REASONS = [
+  "unauthorized-override",
+  "unresolved-override",
+] as const;
+
+export type AuditReason = (typeof AUDIT_REASONS)[number];
+
 export interface AuditRecordInput {
   timestamp: Date | string;
   action: string;
   result: GuardAuditResult;
   ruleId: string | null;
   category: GuardCategory;
+  subagentId?: string;
+  reason?: AuditReason;
+  requestedModel?: string;
 }
 
 export interface AuditRecord {
@@ -37,10 +54,15 @@ export interface AuditRecord {
   result: GuardAuditResult;
   ruleId: string | null;
   category: GuardCategory;
+  subagentId?: string;
+  reason?: AuditReason;
+  requestedModel?: string;
 }
 
 const ACTION_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
 const RULE_ID_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
+const AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+const MODEL_COMPONENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 
 function normalizeTimestamp(value: Date | string): string {
   const date = value instanceof Date ? value : new Date(value);
@@ -79,19 +101,121 @@ function validateCategory(value: GuardCategory): GuardCategory {
   return value;
 }
 
+/** Validates a bare agent ID before it may appear in an audit record or message. */
+export function isSafeAgentId(value: unknown): value is string {
+  return typeof value === "string" && AGENT_ID_PATTERN.test(value);
+}
+
+/** Validates one provider/model/variant component for safe audit serialization. */
+export function isSafeModelComponent(value: unknown): value is string {
+  return typeof value === "string" && MODEL_COMPONENT_PATTERN.test(value);
+}
+
 /**
- * Creates a sanitized audit record containing only the five allowed fields
- * (spec §12.3). Unknown input properties are ignored, so raw prompts, shell
- * commands, file contents, secrets and tool payloads can never be copied.
+ * Serializes an identity in the runtime-observed `providerID/modelID[#variant]`
+ * form only when every component is safe to audit; otherwise returns undefined.
+ */
+export function formatSafeRequestedModel(identity: {
+  providerID: string;
+  id: string;
+  variant?: string;
+}): string | undefined {
+  if (
+    !isSafeModelComponent(identity.providerID) ||
+    !isSafeModelComponent(identity.id) ||
+    (identity.variant !== undefined &&
+      !isSafeModelComponent(identity.variant))
+  ) {
+    return undefined;
+  }
+  return `${identity.providerID}/${identity.id}${
+    identity.variant === undefined ? "" : `#${identity.variant}`
+  }`;
+}
+
+function validateSubagentId(value: unknown): string {
+  if (!isSafeAgentId(value)) {
+    throw new TypeError("Audit subagentId must be a safe bare agent identifier.");
+  }
+  return value;
+}
+
+function validateReason(value: unknown): AuditReason {
+  if (!(AUDIT_REASONS as readonly unknown[]).includes(value)) {
+    throw new TypeError("Audit reason is not a supported model-authorization reason.");
+  }
+  return value as AuditReason;
+}
+
+function validateRequestedModel(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new TypeError(
+      "Audit requestedModel must be a safe providerID/modelID[#variant] value.",
+    );
+  }
+  const providerEnd = value.indexOf("/");
+  if (providerEnd <= 0) {
+    throw new TypeError(
+      "Audit requestedModel must be a safe providerID/modelID[#variant] value.",
+    );
+  }
+  const providerID = value.slice(0, providerEnd);
+  const variantStart = value.indexOf("#", providerEnd + 1);
+  const id = value.slice(
+    providerEnd + 1,
+    variantStart === -1 ? undefined : variantStart,
+  );
+  const variant =
+    variantStart === -1 ? undefined : value.slice(variantStart + 1);
+  if (
+    !isSafeModelComponent(providerID) ||
+    !isSafeModelComponent(id) ||
+    (variant !== undefined && !isSafeModelComponent(variant))
+  ) {
+    throw new TypeError(
+      "Audit requestedModel must be a safe providerID/modelID[#variant] value.",
+    );
+  }
+  return value;
+}
+
+/**
+ * Creates a sanitized audit record containing only the five base fields plus,
+ * for model-authorization decisions only, the three strictly validated optional
+ * fields (spec §12.3). Unknown input properties are ignored, so raw prompts,
+ * shell commands, file contents, secrets and tool payloads can never be copied.
  */
 export function createAuditRecord(input: AuditRecordInput): AuditRecord {
-  return {
+  const category = validateCategory(input.category);
+  const record: AuditRecord = {
     timestamp: normalizeTimestamp(input.timestamp),
     action: validateAction(input.action),
     result: validateResult(input.result),
     ruleId: validateRuleId(input.ruleId),
-    category: validateCategory(input.category),
+    category,
   };
+
+  const hasOptional =
+    input.subagentId !== undefined ||
+    input.reason !== undefined ||
+    input.requestedModel !== undefined;
+  if (hasOptional && category !== "model-authorization") {
+    throw new TypeError(
+      "Optional audit fields are only allowed for model-authorization records.",
+    );
+  }
+  if (category === "model-authorization") {
+    if (input.subagentId !== undefined) {
+      record.subagentId = validateSubagentId(input.subagentId);
+    }
+    if (input.reason !== undefined) {
+      record.reason = validateReason(input.reason);
+    }
+    if (input.requestedModel !== undefined) {
+      record.requestedModel = validateRequestedModel(input.requestedModel);
+    }
+  }
+  return record;
 }
 
 /** Formats one sanitized audit event as a compact JSONL line with final LF. */
@@ -103,6 +227,9 @@ export interface AuditDecisionLike {
   effect: "deny";
   ruleId: string;
   category: GuardCategory;
+  subagentId?: string;
+  reason?: AuditReason;
+  requestedModel?: string;
 }
 
 export interface AuditDecisionInput {
@@ -128,5 +255,14 @@ export function auditRecordForDecision(input: AuditDecisionInput): AuditRecord {
     result: "deny",
     ruleId: input.decision.ruleId,
     category: input.decision.category,
+    ...(input.decision.subagentId === undefined
+      ? {}
+      : { subagentId: input.decision.subagentId }),
+    ...(input.decision.reason === undefined
+      ? {}
+      : { reason: input.decision.reason }),
+    ...(input.decision.requestedModel === undefined
+      ? {}
+      : { requestedModel: input.decision.requestedModel }),
   });
 }

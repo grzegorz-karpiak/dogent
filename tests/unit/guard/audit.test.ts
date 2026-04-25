@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   AUDIT_RECORD_KEYS,
+  AUDIT_REASONS,
   GUARD_AUDIT_CATEGORIES,
+  MODEL_AUTHORIZATION_AUDIT_KEYS,
   auditRecordForDecision,
   createAuditRecord,
   formatAuditRecord,
@@ -18,6 +20,7 @@ test("exposes the closed audit categories and record keys", () => {
     "config-validation",
     "human-only-shell",
     "shell-safety",
+    "model-authorization",
     "invalid-resource",
     "no-decision",
   ]);
@@ -175,5 +178,148 @@ test("auditRecordForDecision maps deny and null decisions safely", () => {
     result: "no-decision",
     ruleId: null,
     category: "no-decision",
+  });
+});
+
+
+test("exposes the optional model-authorization audit fields and reasons", () => {
+  assert.deepEqual([...MODEL_AUTHORIZATION_AUDIT_KEYS], [
+    "subagentId",
+    "reason",
+    "requestedModel",
+  ]);
+  assert.deepEqual([...AUDIT_REASONS], [
+    "unauthorized-override",
+    "unresolved-override",
+  ]);
+});
+
+test("records strictly validated optional model-authorization fields", () => {
+  const input = {
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    result: "deny" as const,
+    ruleId: "SUBAGENT_MODEL_DENIED",
+    category: "model-authorization" as const,
+    subagentId: "dogent-target",
+    reason: "unauthorized-override" as const,
+    requestedModel: "opencode/glm-5.3-flash#fast",
+    prompt: "TOP SECRET PROMPT",
+    expectedModel: "opencode/secret-expected",
+  };
+  const record = createAuditRecord(input);
+  assert.deepEqual(record, {
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_DENIED",
+    category: "model-authorization",
+    subagentId: "dogent-target",
+    reason: "unauthorized-override",
+    requestedModel: "opencode/glm-5.3-flash#fast",
+  });
+  assert.deepEqual(Object.keys(record), [
+    ...AUDIT_RECORD_KEYS,
+    ...MODEL_AUTHORIZATION_AUDIT_KEYS,
+  ]);
+  const line = formatAuditRecord({
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_DENIED",
+    category: "model-authorization",
+    subagentId: "dogent-target",
+    reason: "unauthorized-override",
+  });
+  assert.ok(!line.includes("TOP SECRET"));
+  assert.ok(!line.includes("secret-expected"));
+  assert.ok(!line.includes("requestedModel"));
+});
+
+test("omits absent optional fields from model-authorization records", () => {
+  const record = createAuditRecord({
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_UNRESOLVABLE",
+    category: "model-authorization",
+    subagentId: "dogent-target",
+    reason: "unresolved-override",
+  });
+  assert.deepEqual(Object.keys(record), [...AUDIT_RECORD_KEYS, "subagentId", "reason"]);
+});
+
+test("rejects optional fields on non-model-authorization categories", () => {
+  const base = {
+    timestamp: TIMESTAMP,
+    action: "edit",
+    result: "deny" as const,
+    ruleId: "GUARD_PROTECTED_PATH",
+    category: "protected-path" as const,
+  };
+  assert.throws(() =>
+    createAuditRecord({ ...base, subagentId: "dogent-target" } as never),
+  );
+  assert.throws(() =>
+    createAuditRecord({ ...base, reason: "unauthorized-override" } as never),
+  );
+  assert.throws(() =>
+    createAuditRecord({ ...base, requestedModel: "opencode/model" } as never),
+  );
+});
+
+test("rejects malformed optional model-authorization audit values", () => {
+  const base = {
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    result: "deny" as const,
+    ruleId: "SUBAGENT_MODEL_DENIED",
+    category: "model-authorization" as const,
+  };
+  for (const subagentId of ["", "bad id", "bad/id", "x".repeat(65)]) {
+    assert.throws(() => createAuditRecord({ ...base, subagentId }));
+  }
+  for (const reason of ["unknown", "Unauthorized-override", ""]) {
+    assert.throws(() =>
+      createAuditRecord({ ...base, reason: reason as never }),
+    );
+  }
+  for (const requestedModel of [
+    "",
+    "not-a-model",
+    "provider/",
+    "/model",
+    "provider/model#",
+    "provider/model#a#b",
+    "provider/model with space",
+    "provider/model;drop",
+    `provider/${"a".repeat(129)}`,
+  ]) {
+    assert.throws(() => createAuditRecord({ ...base, requestedModel }));
+  }
+});
+
+test("auditRecordForDecision propagates optional model-authorization fields", () => {
+  const record = auditRecordForDecision({
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    decision: {
+      effect: "deny",
+      ruleId: "SUBAGENT_MODEL_EXPECTED_UNRESOLVED",
+      category: "model-authorization",
+      reason: "unresolved-override",
+      subagentId: "dogent-target",
+      requestedModel: "opencode/glm-5.3-flash",
+    },
+  });
+  assert.deepEqual(record, {
+    timestamp: TIMESTAMP,
+    action: "subagent",
+    result: "deny",
+    ruleId: "SUBAGENT_MODEL_EXPECTED_UNRESOLVED",
+    category: "model-authorization",
+    subagentId: "dogent-target",
+    reason: "unresolved-override",
+    requestedModel: "opencode/glm-5.3-flash",
   });
 });
