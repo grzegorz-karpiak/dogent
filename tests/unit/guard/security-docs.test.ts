@@ -116,15 +116,15 @@ test("SECURITY.md makes no unnegated protection claim", () => {
   }
 });
 
-test("SPIKE 4 is complete, SPIKE 5 stays pending and every PASS row carries evidence", { skip: DOCS_SKIP }, () => {
+test("SPIKE 4 and SPIKE 5 are recorded and every PASS row carries evidence", { skip: DOCS_SKIP }, () => {
   const SPIKE = documentText("docs/initial/SPIKE.md");
   const statusLine =
     SPIKE.split("\n").find((line) => line.startsWith("Status: ")) ?? "";
   assert.match(statusLine, /SPIKE 4[\s\S]*complete/i);
-  assert.match(statusLine, /SPIKE 5[\s\S]*pending/i);
+  assert.match(statusLine, /SPIKE 5[\s\S]*complete/i);
   for (const [label, heading, expectedStatus] of [
     ["SPIKE 4", "## J. ", /Status: \*\*PASS\*\*/],
-    ["SPIKE 5", "## K. ", /Status: \*\*PENDING\*\*/],
+    ["SPIKE 5", "## K. ", /Status: \*\*(?:PASS|PARTIAL|FAIL)\*\*/],
   ] as const) {
     const text = section(SPIKE, heading);
     assert.match(

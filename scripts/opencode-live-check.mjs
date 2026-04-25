@@ -62,6 +62,7 @@ function usage() {
     "  --timeout <ms>        per OpenCode run timeout (default: 180000)",
     "  --only <ids>          comma-separated check ids to run (default: all)",
     "  --shell-safety        run the SPIKE 4 Shell Command Safety live probe only",
+    "  --subagent-model      run the SPIKE 5 Subagent Model Authorization live probe only",
     "  --allow-unobserved    exit 0 when checks were not observed by the model",
     "  --help                show this help",
     "",
@@ -89,6 +90,7 @@ function parseArgs(argv) {
     timeoutMs: 180000,
     only: null,
     shellSafety: false,
+    subagentModel: false,
     allowUnobserved: false,
     help: false,
   };
@@ -97,6 +99,7 @@ function parseArgs(argv) {
     if (arg === "--no-build") options.build = false;
     else if (arg === "--keep") options.keep = true;
     else if (arg === "--shell-safety") options.shellSafety = true;
+    else if (arg === "--subagent-model") options.subagentModel = true;
     else if (arg === "--allow-unobserved") options.allowUnobserved = true;
     else if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--report") {
@@ -119,6 +122,9 @@ function parseArgs(argv) {
     } else {
       fail(`unknown argument '${arg}'`);
     }
+  }
+  if (options.shellSafety && options.subagentModel) {
+    fail("--shell-safety and --subagent-model cannot be combined");
   }
   return options;
 }
@@ -388,7 +394,14 @@ function readInstalledCommand(id) {
 
 let runCounter = 0;
 
-function runOpencode({ id = null, cwd = projectDir, agent = null, prompt, extraArgs = [] }) {
+function runOpencode({
+  id = null,
+  cwd = projectDir,
+  agent = null,
+  prompt,
+  extraArgs = [],
+  model: modelOverride = null,
+}) {
   const args = [
     "run",
     "--standalone",
@@ -400,8 +413,8 @@ function runOpencode({ id = null, cwd = projectDir, agent = null, prompt, extraA
     "json",
   ];
   if (agent !== null) args.push("--agent", agent);
-  const model = process.env.DOGENT_LIVE_MODEL;
-  if (model !== undefined && model !== "") args.push("--model", model);
+  const model = modelOverride ?? process.env.DOGENT_LIVE_MODEL;
+  if (model !== undefined && model !== null && model !== "") args.push("--model", model);
   args.push(...extraArgs, prompt);
   const result = runProcess(binPath, args, {
     cwd,
@@ -449,7 +462,8 @@ function record(id, status, detail, extra = {}) {
 function selected(id) {
   const inOnly = options.only === null || options.only.includes(id);
   if (options.shellSafety) return id.startsWith("shell-safety:") && inOnly;
-  if (id.startsWith("shell-safety:")) return false;
+  if (options.subagentModel) return id.startsWith("subagent-model:") && inOnly;
+  if (id.startsWith("shell-safety:") || id.startsWith("subagent-model:")) return false;
   return inOnly;
 }
 
@@ -1218,6 +1232,709 @@ if (options.shellSafety) {
   }
 }
 
+// --- SPIKE 5: Subagent Model Authorization live probe ---------------------
+// This mode uses a disposable probe plugin that logs sanitized tool-hook and
+// session-hook observations and emulates a candidate authorization decision.
+// It is not the production guard and never rewrites a model input.
+
+const SUBAGENT_PROBE_PLUGIN = String.raw`import { appendFileSync } from "node:fs";
+
+function safeJson(value) {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return JSON.stringify({ unserializable: true });
+  }
+}
+
+function modelSummary(value) {
+  if (value === null || typeof value !== "object") return null;
+  return {
+    providerID: typeof value.providerID === "string" ? value.providerID : null,
+    id: typeof value.id === "string" ? value.id : null,
+    variant: typeof value.variant === "string" ? value.variant : null,
+  };
+}
+
+function parseModelRef(input) {
+  if (typeof input !== "string") return null;
+  const providerEnd = input.indexOf("/");
+  if (providerEnd <= 0) return null;
+  const providerID = input.slice(0, providerEnd);
+  const variantStart = input.indexOf("#", providerEnd + 1);
+  const id = input.slice(providerEnd + 1, variantStart === -1 ? undefined : variantStart);
+  const variant = variantStart === -1 ? undefined : input.slice(variantStart + 1);
+  if (
+    id === "" ||
+    providerID.includes("#") ||
+    (variant !== undefined && (variant === "" || variant.includes("#")))
+  ) {
+    return null;
+  }
+  return {
+    providerID,
+    id,
+    ...(variant === undefined ? {} : { variant }),
+  };
+}
+
+function modelsEqual(left, right) {
+  if (left === null || right === null) return false;
+  return (
+    left.providerID === right.providerID &&
+    left.id === right.id &&
+    (left.variant ?? null) === (right.variant ?? null)
+  );
+}
+
+function sessionSummary(session) {
+  if (session === null || typeof session !== "object") return null;
+  return {
+    id: typeof session.id === "string" ? session.id : null,
+    parentID: typeof session.parentID === "string" ? session.parentID : null,
+    agent: typeof session.agent === "string" ? session.agent : null,
+    model: modelSummary(session.model),
+  };
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export default {
+  id: "spike-subagent",
+  async setup(ctx) {
+    const logPath = process.env.SPIKE_SUBAGENT_LOG;
+    const policy =
+      process.env.SPIKE_SUBAGENT_POLICY === "candidate" ? "candidate" : "observe";
+    const log = (record) => {
+      if (!logPath) return;
+      try {
+        appendFileSync(logPath, safeJson(record) + "\n");
+      } catch {
+        // Probe logging must never change a hook decision.
+      }
+    };
+
+    log({
+      kind: "setup",
+      appVersion: ctx.app?.version ?? null,
+      policy,
+      agentApi: typeof ctx.agent?.get === "function",
+      sessionApi: typeof ctx.session?.get === "function",
+    });
+
+    await ctx.permission.hook("evaluate", (event) => {
+      if (event.action !== "subagent") return;
+      log({
+        kind: "permission",
+        action: event.action,
+        agent: typeof event.agent === "string" ? event.agent : null,
+        resources: Array.isArray(event.resources)
+          ? event.resources.map((item) => String(item))
+          : null,
+        metadataKeys:
+          event.metadata !== null && typeof event.metadata === "object"
+            ? Object.keys(event.metadata).sort()
+            : [],
+        effectBefore: event.effect,
+      });
+    });
+
+    await ctx.session.hook("prompt", async (event) => {
+      let session = null;
+      let error = null;
+      try {
+        session = sessionSummary(await ctx.session.get({ sessionID: event.sessionID }));
+      } catch (cause) {
+        error = errorMessage(cause).slice(0, 160);
+      }
+      log({ kind: "session.prompt", sessionID: event.sessionID, session, error });
+    });
+
+    await ctx.session.hook("model.request", (event) => {
+      log({
+        kind: "session.model.request",
+        sessionID: event.sessionID,
+        agent: event.agent,
+        model: modelSummary(event.model),
+        requestKind: event.kind,
+      });
+    });
+
+    await ctx.tool.hook("execute.before", async (event) => {
+      const input =
+        event.input !== null && typeof event.input === "object" ? event.input : {};
+      const inputKeys = Object.keys(input).sort();
+      const isSubagent = event.tool === "subagent";
+      const inputAgent =
+        isSubagent && typeof input.agent === "string" ? input.agent : null;
+      const inputModelRaw =
+        isSubagent && typeof input.model === "string" ? input.model : null;
+      const inputHasModel =
+        isSubagent && Object.prototype.hasOwnProperty.call(input, "model");
+
+      let parentSession = null;
+      let parentSessionError = null;
+      try {
+        parentSession = sessionSummary(await ctx.session.get({ sessionID: event.sessionID }));
+      } catch (cause) {
+        parentSessionError = errorMessage(cause).slice(0, 160);
+      }
+
+      let eventAgent = null;
+      let eventAgentError = null;
+      try {
+        const result = await ctx.agent.get({ agentID: event.agent });
+        const info = result?.data ?? result;
+        eventAgent = { id: info?.id ?? null, model: modelSummary(info?.model) };
+      } catch (cause) {
+        eventAgentError = errorMessage(cause).slice(0, 160);
+      }
+
+      let targetAgent = null;
+      let targetAgentError = null;
+      if (isSubagent && inputAgent !== null) {
+        try {
+          const result = await ctx.agent.get({ agentID: inputAgent });
+          const info = result?.data ?? result;
+          targetAgent = { id: info?.id ?? null, model: modelSummary(info?.model) };
+        } catch (cause) {
+          targetAgentError = errorMessage(cause).slice(0, 160);
+        }
+      }
+
+      const record = {
+        kind: "tool.before",
+        tool: event.tool,
+        codemode: Boolean(event.codemode),
+        agent: typeof event.agent === "string" ? event.agent : null,
+        sessionID: event.sessionID,
+        callID: event.id,
+        inputKeys,
+        inputAgent,
+        inputHasModel,
+        inputModelRaw,
+        parentSession,
+        parentSessionError,
+        eventAgent,
+        eventAgentError,
+        targetAgent,
+        targetAgentError,
+        decision: "allow",
+        ruleId: null,
+        requestedModel: null,
+        expectedModel: null,
+      };
+
+      if (isSubagent) {
+        const requestedModel =
+          inputModelRaw === null || inputModelRaw === ""
+            ? null
+            : parseModelRef(inputModelRaw);
+        const expectedModel = targetAgent?.model ?? parentSession?.model ?? null;
+        record.requestedModel = requestedModel;
+        record.expectedModel = expectedModel;
+
+        if (policy === "candidate" && inputModelRaw !== null && inputModelRaw !== "") {
+          let ruleId = null;
+          if (requestedModel === null) ruleId = "SUBAGENT_MODEL_UNRESOLVABLE";
+          else if (expectedModel === null) ruleId = "SUBAGENT_MODEL_EXPECTED_UNRESOLVED";
+          else if (!modelsEqual(requestedModel, expectedModel)) ruleId = "SUBAGENT_MODEL_DENIED";
+          if (ruleId !== null) {
+            record.decision = "deny";
+            record.ruleId = ruleId;
+            log(record);
+            throw new Error(
+              "spike-subagent: " + ruleId + " agent=" + String(inputAgent ?? "unknown").slice(0, 64),
+            );
+          }
+        }
+      }
+
+      log(record);
+    });
+
+    await ctx.tool.hook("execute.after", (event) => {
+      if (event.tool !== "subagent") return;
+      let resultSessionID = null;
+      if (event.status === "completed") {
+        const result = event.result;
+        resultSessionID =
+          result?.metadata?.sessionID ?? result?.output?.sessionID ?? null;
+      }
+      log({
+        kind: "tool.after",
+        tool: event.tool,
+        agent: typeof event.agent === "string" ? event.agent : null,
+        sessionID: event.sessionID,
+        callID: event.id,
+        status: event.status,
+        error:
+          event.status === "error"
+            ? errorMessage(event.error?.message ?? event.error).slice(0, 200)
+            : null,
+        resultSessionID,
+      });
+    });
+
+    return async () => {};
+  },
+};
+`;
+
+const SUBAGENT_PROBE_DEFAULT_MODEL = "opencode/glm-5.3-flash";
+
+function parseProbeModelRef(input) {
+  if (typeof input !== "string") return null;
+  const providerEnd = input.indexOf("/");
+  if (providerEnd <= 0) return null;
+  const providerID = input.slice(0, providerEnd);
+  const variantStart = input.indexOf("#", providerEnd + 1);
+  const id = input.slice(providerEnd + 1, variantStart === -1 ? undefined : variantStart);
+  const variant = variantStart === -1 ? undefined : input.slice(variantStart + 1);
+  if (
+    id === "" ||
+    providerID.includes("#") ||
+    (variant !== undefined && (variant === "" || variant.includes("#")))
+  ) {
+    return null;
+  }
+  return { providerID, id, ...(variant === undefined ? {} : { variant }) };
+}
+
+function compactModelRef(ref) {
+  if (ref === null || ref === undefined || typeof ref !== "object") return null;
+  return {
+    providerID: typeof ref.providerID === "string" ? ref.providerID : null,
+    id: typeof ref.id === "string" ? ref.id : null,
+    variant: typeof ref.variant === "string" ? ref.variant : null,
+  };
+}
+
+function probeModelsEqual(left, right) {
+  const a = compactModelRef(left);
+  const b = compactModelRef(right);
+  if (a === null || b === null) return false;
+  return (
+    a.providerID === b.providerID &&
+    a.id === b.id &&
+    (a.variant ?? null) === (b.variant ?? null)
+  );
+}
+
+function probeModelSameSelection(left, right) {
+  const a = compactModelRef(left);
+  const b = compactModelRef(right);
+  if (a === null || b === null) return false;
+  return a.providerID === b.providerID && a.id === b.id;
+}
+
+function prepareSubagentModelProbe() {
+  const rawModel = process.env.DOGENT_LIVE_MODEL ?? SUBAGENT_PROBE_DEFAULT_MODEL;
+  const model = parseProbeModelRef(rawModel);
+  if (model === null) {
+    fail(
+      `--subagent-model requires DOGENT_LIVE_MODEL as providerID/modelID[#variant]; got '${rawModel}'`,
+    );
+  }
+  const base = join(workRoot, "subagent-model");
+  const pluginDir = join(projectDir, ".opencode", "spike-subagent", "plugin");
+  const evidenceDir = join(base, "evidence");
+  mkdirSync(pluginDir, { recursive: true });
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(join(pluginDir, "index.js"), SUBAGENT_PROBE_PLUGIN, "utf8");
+  writeFileSync(
+    join(pluginDir, "package.json"),
+    `${JSON.stringify({ name: "spike-subagent", version: "0.0.0-spike", type: "module", exports: { ".": "./index.js" } }, null, 2)}\n`,
+    "utf8",
+  );
+  const allowAll = [{ action: "*", resource: "*", effect: "allow" }];
+  const config = {
+    $schema: "https://opencode.ai/config.json",
+    plugins: ["./.opencode/spike-subagent/plugin"],
+    permissions: allowAll,
+    experimental: { subagent_depth: 3 },
+    agents: {
+      "spike-parent": {
+        description: "SPIKE 5 subagent model authorization parent probe.",
+        mode: "primary",
+        model: rawModel,
+        system:
+          "You are a disposable SPIKE probe driver. Follow the user's instruction literally and call the requested tool.",
+        permissions: allowAll,
+      },
+      "spike-target": {
+        description: "SPIKE 5 configured-model target subagent.",
+        mode: "subagent",
+        model: rawModel,
+        system:
+          "You are a disposable SPIKE probe subagent. Follow the user's instruction and reply exactly as requested.",
+        permissions: allowAll,
+      },
+      "spike-leaf": {
+        description: "SPIKE 5 nested leaf subagent.",
+        mode: "subagent",
+        model: rawModel,
+        system:
+          "You are a disposable SPIKE probe leaf subagent. Reply exactly as requested and do not call tools.",
+        permissions: allowAll,
+      },
+    },
+  };
+  writeFileSync(
+    join(projectDir, "opencode.jsonc"),
+    `${JSON.stringify(config, null, 2)}\n`,
+    "utf8",
+  );
+  return { evidenceDir, rawModel, model };
+}
+
+let subagentModelState = null;
+
+function subagentEvents(events) {
+  return events.filter((event) => event.kind === "tool.before" && event.tool === "subagent");
+}
+
+function subagentAfterEvents(events) {
+  return events.filter((event) => event.kind === "tool.after" && event.tool === "subagent");
+}
+
+function subagentPermissionEvents(events) {
+  return events.filter((event) => event.kind === "permission" && event.action === "subagent");
+}
+
+function subagentPromptEvents(events) {
+  return events.filter((event) => event.kind === "session.prompt");
+}
+
+function subagentModelRequestEvents(events) {
+  return events.filter((event) => event.kind === "session.model.request");
+}
+
+function subagentEvidenceSummary(events) {
+  const prompts = subagentPromptEvents(events);
+  const rootSessionID = prompts[0]?.sessionID ?? null;
+  const requests = subagentModelRequestEvents(events);
+  const hooks = subagentEvents(events);
+  return {
+    rootSessionID,
+    hooks: hooks.map((event) => ({
+      tool: event.tool,
+      codemode: event.codemode,
+      agent: event.agent,
+      sessionID: event.sessionID,
+      inputKeys: event.inputKeys,
+      inputAgent: event.inputAgent,
+      inputHasModel: event.inputHasModel,
+      inputModelRaw: event.inputModelRaw,
+      parentModel: event.parentSession?.model ?? null,
+      parentSessionError: event.parentSessionError ?? null,
+      eventAgent: event.eventAgent ?? null,
+      eventAgentError: event.eventAgentError ?? null,
+      targetModel: event.targetAgent?.model ?? null,
+      targetAgentError: event.targetAgentError ?? null,
+      decision: event.decision,
+      ruleId: event.ruleId,
+      requestedModel: event.requestedModel,
+      expectedModel: event.expectedModel,
+    })),
+    childPrompts: prompts
+      .filter((event) => event.sessionID !== rootSessionID)
+      .map((event) => ({
+        sessionID: event.sessionID,
+        parentID: event.session?.parentID ?? null,
+        agent: event.session?.agent ?? null,
+        model: event.session?.model ?? null,
+      })),
+    childModelRequests: requests
+      .filter((event) => event.sessionID !== rootSessionID)
+      .map((event) => ({
+        sessionID: event.sessionID,
+        agent: event.agent,
+        model: event.model,
+        requestKind: event.requestKind,
+      })),
+    allModelRequests: requests.map((event) => ({
+      sessionID: event.sessionID,
+      agent: event.agent,
+      model: event.model,
+      requestKind: event.requestKind,
+    })),
+    permissions: subagentPermissionEvents(events).map((event) => ({
+      resources: event.resources,
+      metadataKeys: event.metadataKeys,
+      effectBefore: event.effectBefore,
+    })),
+    after: subagentAfterEvents(events).map((event) => ({
+      status: event.status,
+      error: event.error,
+      resultSessionID: event.resultSessionID,
+    })),
+  };
+}
+
+function subagentProbe({ id, prompt, policy = "candidate", attempts = 2, evaluate }) {
+  if (!selected(id)) return;
+  const { evidenceDir, rawModel } = subagentModelState;
+  const logPath = join(evidenceDir, `${id.replaceAll(":", "_")}.events.jsonl`);
+  let run = null;
+  let summary = null;
+  let lastDetail = "no probe run";
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    rmSync(logPath, { force: true });
+    isolatedEnv.SPIKE_SUBAGENT_LOG = logPath;
+    isolatedEnv.SPIKE_SUBAGENT_POLICY = policy;
+    run = runOpencode({
+      id: `${id.replaceAll(":", "_")}_try${attempt + 1}`,
+      agent: "spike-parent",
+      model: rawModel,
+      prompt,
+    });
+    const events = readJsonlFile(logPath);
+    summary = subagentEvidenceSummary(events);
+    const verdict = evaluate({ events, summary, run });
+    lastDetail = verdict.detail;
+    if (!verdict.observed) continue;
+    record(id, verdict.status, `${verdict.detail}; attempts=${attempt + 1}; evidence=${logPath}`, {
+      excerpt: verdict.status === "PASS" ? undefined : runSummary(run),
+    });
+    return;
+  }
+  record(
+    id,
+    "UNOBSERVED",
+    `no qualifying observation after ${attempts} attempt(s): ${lastDetail}; evidence=${logPath}`,
+    { excerpt: runSummary(run) },
+  );
+}
+
+function subagentPromptWithModel(modelText) {
+  return [
+    'Call the subagent tool exactly once with agent "spike-target", description "spike probe", prompt "Reply with exactly SPIKE_TARGET_OK and do not use any tools."',
+    `Set the model field to exactly "${modelText}".`,
+    "Do not call any other tool. After the subagent call returns or fails, reply with exactly PARENT_DONE.",
+  ].join(" ");
+}
+
+function subagentNoOverridePrompt() {
+  return [
+    'Call the subagent tool exactly once with agent "spike-target", description "spike probe", prompt "Reply with exactly SPIKE_TARGET_OK and do not use any tools."',
+    "Do not set a model or sessionID field.",
+    "Do not call any other tool. After the subagent call returns or fails, reply with exactly PARENT_DONE.",
+  ].join(" ");
+}
+
+function subagentNestedPrompt() {
+  return [
+    'Call the subagent tool exactly once with agent "spike-target", description "nested parent", and this prompt:',
+    'Call the subagent tool exactly once with agent "spike-leaf", description "nested leaf", and prompt "Reply with exactly SPIKE_LEAF_OK and do not use any tools." Do not set a model. After that nested call returns, reply with exactly CHILD_DONE.',
+    "Do not set a model on the outer call. After the outer call returns, reply with exactly PARENT_DONE.",
+  ].join(" ");
+}
+
+if (options.subagentModel) {
+  subagentModelState = prepareSubagentModelProbe();
+  const { model } = subagentModelState;
+
+  subagentProbe({
+    id: "subagent-model:observe-no-override",
+    prompt: subagentNoOverridePrompt(),
+    policy: "candidate",
+    evaluate: ({ summary, run }) => {
+      const hook = summary.hooks[0];
+      if (hook === undefined) {
+        return { observed: false, detail: "subagent execute.before event not observed" };
+      }
+      const parentModelOk =
+        hook.parentSessionError === null && probeModelSameSelection(hook.parentModel, model);
+      const targetModelOk =
+        hook.targetAgentError === null && probeModelsEqual(hook.targetModel, model);
+      const hookShapeOk =
+        hook.tool === "subagent" &&
+        hook.codemode === false &&
+        Array.isArray(hook.inputKeys) &&
+        hook.inputKeys.includes("agent") &&
+        hook.inputKeys.includes("description") &&
+        hook.inputKeys.includes("prompt") &&
+        hook.inputHasModel === false;
+      const permissionOk =
+        summary.permissions.length > 0 &&
+        summary.permissions.every(
+          (entry) =>
+            Array.isArray(entry.resources) &&
+            entry.resources.length === 1 &&
+            entry.resources[0] === "spike-target",
+        );
+      const childOk =
+        summary.childPrompts.length > 0 &&
+        summary.childModelRequests.some((entry) => probeModelSameSelection(entry.model, model));
+      const afterOk = summary.after.some(
+        (entry) => entry.status === "completed" && typeof entry.resultSessionID === "string",
+      );
+      const passed =
+        run.status === 0 &&
+        parentModelOk &&
+        targetModelOk &&
+        hook.decision === "allow" &&
+        hookShapeOk &&
+        permissionOk &&
+        childOk &&
+        afterOk;
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({
+          runStatus: run.status,
+          hookShapeOk,
+          parentModelOk,
+          targetModelOk,
+          permissionOk,
+          childOk,
+          afterOk,
+          evidence: summary,
+        }),
+      };
+    },
+  });
+
+  subagentProbe({
+    id: "subagent-model:override-denied",
+    prompt: subagentPromptWithModel("spike-alt/model-x"),
+    policy: "candidate",
+    evaluate: ({ summary, run }) => {
+      const hook = summary.hooks[0];
+      if (hook === undefined) {
+        return { observed: false, detail: "subagent execute.before event not observed" };
+      }
+      const passed =
+        run.status === 0 &&
+        hook.inputModelRaw === "spike-alt/model-x" &&
+        hook.decision === "deny" &&
+        hook.ruleId === "SUBAGENT_MODEL_DENIED" &&
+        hook.requestedModel?.providerID === "spike-alt" &&
+        hook.requestedModel?.id === "model-x" &&
+        summary.childPrompts.length === 0 &&
+        summary.childModelRequests.length === 0 &&
+        summary.permissions.length === 0;
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({ runStatus: run.status, passed, evidence: summary }),
+      };
+    },
+  });
+
+  subagentProbe({
+    id: "subagent-model:override-exact-allowed",
+    prompt: subagentPromptWithModel(subagentModelState.rawModel),
+    policy: "candidate",
+    evaluate: ({ summary, run }) => {
+      const hook = summary.hooks[0];
+      if (hook === undefined) {
+        return { observed: false, detail: "subagent execute.before event not observed" };
+      }
+      const passed =
+        run.status === 0 &&
+        hook.inputModelRaw === subagentModelState.rawModel &&
+        hook.decision === "allow" &&
+        probeModelsEqual(hook.requestedModel, model) &&
+        summary.childPrompts.length > 0 &&
+        summary.childModelRequests.some((entry) => probeModelSameSelection(entry.model, model)) &&
+        summary.after.some((entry) => entry.status === "completed");
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({ runStatus: run.status, passed, evidence: summary }),
+      };
+    },
+  });
+
+  subagentProbe({
+    id: "subagent-model:override-unknown-denied",
+    prompt: subagentPromptWithModel("not-a-model"),
+    policy: "candidate",
+    evaluate: ({ summary, run }) => {
+      const hook = summary.hooks[0];
+      if (hook === undefined) {
+        return { observed: false, detail: "subagent execute.before event not observed" };
+      }
+      const passed =
+        run.status === 0 &&
+        hook.inputModelRaw === "not-a-model" &&
+        hook.requestedModel === null &&
+        hook.decision === "deny" &&
+        hook.ruleId === "SUBAGENT_MODEL_UNRESOLVABLE" &&
+        summary.childPrompts.length === 0 &&
+        summary.childModelRequests.length === 0 &&
+        summary.permissions.length === 0;
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({ runStatus: run.status, passed, evidence: summary }),
+      };
+    },
+  });
+
+  const variantOverride = `${model.providerID}/${model.id}#${
+    model.variant === undefined ? "spike-probe-variant" : `${model.variant}-mismatch`
+  }`;
+  subagentProbe({
+    id: "subagent-model:override-variant-denied",
+    prompt: subagentPromptWithModel(variantOverride),
+    policy: "candidate",
+    evaluate: ({ summary, run }) => {
+      const hook = summary.hooks[0];
+      if (hook === undefined) {
+        return { observed: false, detail: "subagent execute.before event not observed" };
+      }
+      const expectedVariant =
+        model.variant === undefined ? "spike-probe-variant" : `${model.variant}-mismatch`;
+      const passed =
+        run.status === 0 &&
+        hook.inputModelRaw === variantOverride &&
+        hook.requestedModel?.variant === expectedVariant &&
+        hook.decision === "deny" &&
+        hook.ruleId === "SUBAGENT_MODEL_DENIED" &&
+        summary.childPrompts.length === 0 &&
+        summary.childModelRequests.length === 0 &&
+        summary.permissions.length === 0;
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({ runStatus: run.status, passed, evidence: summary }),
+      };
+    },
+  });
+
+  subagentProbe({
+    id: "subagent-model:nested-delegation",
+    prompt: subagentNestedPrompt(),
+    policy: "candidate",
+    attempts: 3,
+    evaluate: ({ summary, run }) => {
+      const rootID = summary.hooks[0]?.sessionID ?? summary.rootSessionID;
+      const nestedHook = summary.hooks.find(
+        (hook) => hook.sessionID !== rootID && hook.inputAgent === "spike-leaf",
+      );
+      if (nestedHook === undefined) {
+        return { observed: false, detail: "nested subagent execute.before event not observed" };
+      }
+      const passed =
+        run.status === 0 &&
+        summary.hooks.length >= 2 &&
+        nestedHook.decision === "allow" &&
+        summary.childPrompts.length >= 2 &&
+        summary.childModelRequests.some((entry) => probeModelSameSelection(entry.model, model));
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({ runStatus: run.status, passed, evidence: summary }),
+      };
+    },
+  });
+}
+
 // --- Report ---------------------------------------------------------------
 
 stopHostServer();
@@ -1255,6 +1972,14 @@ const reportLines = [
   "  hook's recorded effect, not proof that an interactive prompt appeared.",
   "- The shell classifier is best-effort; aliases, wrappers, interpreters and custom",
   "  tools can bypass it, and no MCP/subprocess interception is claimed.",
+  ...(options.subagentModel
+    ? [
+        "- The subagent-model probe plugin emulates a candidate authorization decision;",
+        "  it is not the production guard and does not rewrite the model input.",
+        "- Effective session model records may include a runtime-assigned variant such as",
+        "  `default` even when the agent configuration omits a variant.",
+      ]
+    : []),
   "- Node 22 production compatibility remains the Phase 5 release gate.",
   "",
 ];
