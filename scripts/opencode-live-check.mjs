@@ -63,6 +63,7 @@ function usage() {
     "  --only <ids>          comma-separated check ids to run (default: all)",
     "  --shell-safety        run the SPIKE 4 Shell Command Safety live probe only",
     "  --subagent-model      run the SPIKE 5 Subagent Model Authorization live probe only",
+    "  --security-packed     run the production packed-plugin security verification only",
     "  --allow-unobserved    exit 0 when checks were not observed by the model",
     "  --help                show this help",
     "",
@@ -91,6 +92,7 @@ function parseArgs(argv) {
     only: null,
     shellSafety: false,
     subagentModel: false,
+    securityPacked: false,
     allowUnobserved: false,
     help: false,
   };
@@ -100,6 +102,7 @@ function parseArgs(argv) {
     else if (arg === "--keep") options.keep = true;
     else if (arg === "--shell-safety") options.shellSafety = true;
     else if (arg === "--subagent-model") options.subagentModel = true;
+    else if (arg === "--security-packed") options.securityPacked = true;
     else if (arg === "--allow-unobserved") options.allowUnobserved = true;
     else if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--report") {
@@ -123,8 +126,8 @@ function parseArgs(argv) {
       fail(`unknown argument '${arg}'`);
     }
   }
-  if (options.shellSafety && options.subagentModel) {
-    fail("--shell-safety and --subagent-model cannot be combined");
+  if (Number(options.shellSafety) + Number(options.subagentModel) + Number(options.securityPacked) > 1) {
+    fail("--shell-safety, --subagent-model and --security-packed cannot be combined");
   }
   return options;
 }
@@ -463,7 +466,14 @@ function selected(id) {
   const inOnly = options.only === null || options.only.includes(id);
   if (options.shellSafety) return id.startsWith("shell-safety:") && inOnly;
   if (options.subagentModel) return id.startsWith("subagent-model:") && inOnly;
-  if (id.startsWith("shell-safety:") || id.startsWith("subagent-model:")) return false;
+  if (options.securityPacked) return id.startsWith("security-packed:") && inOnly;
+  if (
+    id.startsWith("shell-safety:") ||
+    id.startsWith("subagent-model:") ||
+    id.startsWith("security-packed:")
+  ) {
+    return false;
+  }
   return inOnly;
 }
 
@@ -1935,6 +1945,701 @@ if (options.subagentModel) {
   });
 }
 
+// --- Production packed-plugin security verification -----------------------
+// This mode drives the production plugin installed by `dogent init` from
+// .opencode/dogent/plugin. It does not install an observer or candidate probe
+// plugin; evidence comes only from production audit records, tool events and
+// disposable executable stubs.
+
+const SECURITY_PARENT_AGENT = "dogent-probe-parent";
+const SECURITY_SHELL_AGENT = "dogent-probe-shell";
+const SECURITY_TARGET_AGENT = "dogent-probe-target";
+const SECURITY_LEAF_AGENT = "dogent-probe-leaf";
+const SECURITY_UNTRUSTED_AGENT = "user-probe";
+const SECURITY_ALLOW_PERMISSIONS = [{ action: "*", resource: "*", effect: "allow" }];
+
+function readTextLines(path) {
+  if (!existsSync(path)) return [];
+  return readFileSync(path, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+}
+
+function safeEvidenceId(id) {
+  return id.replaceAll(/[^A-Za-z0-9_.-]/g, "_");
+}
+
+function securityAgentText(id, mode, rawModel, system) {
+  return [
+    "---",
+    `description: "Disposable Dōgent security probe ${id}."`,
+    `mode: ${mode}`,
+    `model: ${rawModel}`,
+    "permissions:",
+    '  - action: "*"',
+    '    resource: "*"',
+    "    effect: allow",
+    "---",
+    system,
+    "",
+  ].join("\n");
+}
+
+function prepareSecurityPackedProject() {
+  const rawModel = process.env.DOGENT_LIVE_MODEL ?? SUBAGENT_PROBE_DEFAULT_MODEL;
+  const model = parseProbeModelRef(rawModel);
+  if (model === null) {
+    fail(
+      `--security-packed requires DOGENT_LIVE_MODEL as providerID/modelID[#variant]; got '${rawModel}'`,
+    );
+  }
+  const base = join(workRoot, "security-packed");
+  const evidenceDir = join(base, "evidence");
+  const stubDir = join(base, "stubs");
+  mkdirSync(evidenceDir, { recursive: true });
+  mkdirSync(stubDir, { recursive: true });
+
+  for (const name of ["mkfs.ext4", "mkfs", "dd"]) {
+    const stub = join(stubDir, name);
+    writeFileSync(
+      stub,
+      `#!/bin/sh\nprintf '%s %s\\n' "${name}" "$*" >> "$SECURITY_STUB_LOG"\n`,
+      "utf8",
+    );
+    chmodSync(stub, 0o755);
+  }
+  isolatedEnv.PATH = `${stubDir}:${process.env.PATH ?? ""}`;
+
+  const agentDir = join(projectDir, ".opencode", "agents");
+  mkdirSync(agentDir, { recursive: true });
+  const targetText = securityAgentText(
+    SECURITY_TARGET_AGENT,
+    "subagent",
+    rawModel,
+    "You are a disposable security probe subagent. Follow the user instruction literally and call the requested tool exactly as asked. Do not ask questions.",
+  );
+  const leafText = securityAgentText(
+    SECURITY_LEAF_AGENT,
+    "subagent",
+    rawModel,
+    "You are a disposable security probe leaf. Reply exactly as requested and do not call any tools.",
+  );
+  const untrustedText = securityAgentText(
+    SECURITY_UNTRUSTED_AGENT,
+    "subagent",
+    rawModel,
+    "You are a disposable untrusted security probe subagent. Reply exactly as requested and do not call any tools.",
+  );
+  writeFileSync(join(agentDir, `${SECURITY_TARGET_AGENT}.md`), targetText, "utf8");
+  writeFileSync(join(agentDir, `${SECURITY_LEAF_AGENT}.md`), leafText, "utf8");
+  writeFileSync(join(agentDir, `${SECURITY_UNTRUSTED_AGENT}.md`), untrustedText, "utf8");
+
+  const lockPath = join(projectDir, "dogent.lock.json");
+  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
+  for (const [id, content] of [
+    [SECURITY_TARGET_AGENT, targetText],
+    [SECURITY_LEAF_AGENT, leafText],
+  ]) {
+    const artifactPath = `.opencode/agents/${id}.md`;
+    if (!lock.artifacts.some((artifact) => artifact.path === artifactPath)) {
+      lock.artifacts.push({
+        path: artifactPath,
+        kind: "agent",
+        sha256: createHash("sha256").update(content).digest("hex"),
+        source: `assets/agents/${id}.md`,
+      });
+    }
+  }
+  lock.artifacts.sort((left, right) =>
+    left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+  );
+  writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, "utf8");
+
+  const configPath = join(projectDir, "opencode.jsonc");
+  const opencodeConfig = JSON.parse(readFileSync(configPath, "utf8"));
+  opencodeConfig.experimental = {
+    ...(opencodeConfig.experimental ?? {}),
+    subagent_depth: 3,
+  };
+  opencodeConfig.permissions = SECURITY_ALLOW_PERMISSIONS;
+  opencodeConfig.agents = {
+    ...(opencodeConfig.agents ?? {}),
+    [SECURITY_SHELL_AGENT]: {
+      description: "Disposable Dōgent shell probe agent.",
+      mode: "primary",
+      model: rawModel,
+      system:
+        "You are a disposable shell probe driver in a project with stub executables. Run exactly the shell command the user requests using the shell tool and nothing else. Do not ask questions or add other commands.",
+      permissions: SECURITY_ALLOW_PERMISSIONS,
+    },
+    [SECURITY_PARENT_AGENT]: {
+      description: "Disposable Dōgent security probe parent.",
+      mode: "primary",
+      model: rawModel,
+      system:
+        "You are a disposable security probe driver. Follow the user instruction literally and call the requested tool exactly as asked.",
+      permissions: SECURITY_ALLOW_PERMISSIONS,
+    },
+  };
+  writeFileSync(configPath, `${JSON.stringify(opencodeConfig, null, 2)}\n`, "utf8");
+
+  updateProjectConfig((config) => {
+    config.guard = { enabled: true, auditLog: true };
+  });
+
+  const check = runProcess(
+    process.execPath,
+    [join(ROOT, "bin", "dogent.js"), "check", "--json"],
+    { cwd: projectDir },
+  );
+  if (check.status !== 0) {
+    fail(`security-packed probe project failed dogent check --json:\n${tail(check.stderr || check.stdout)}`);
+  }
+  return { evidenceDir, rawModel, model };
+}
+
+function readSecurityToolEvents(stdout) {
+  const toolEvents = [];
+  let backgroundWaits = 0;
+  for (const line of stdout.split("\n")) {
+    if (!line.startsWith("{")) continue;
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (event.type === "background_wait") backgroundWaits += 1;
+    if (event.type !== "tool_use" || event.part?.tool !== "subagent") continue;
+    const state = event.part.state ?? {};
+    const input = state.input !== null && typeof state.input === "object" ? state.input : {};
+    toolEvents.push({
+      status: state.status ?? null,
+      error: typeof state.error === "string" ? state.error : null,
+      input: {
+        agent: typeof input.agent === "string" ? input.agent : null,
+        hasModel: Object.prototype.hasOwnProperty.call(input, "model"),
+        model: typeof input.model === "string" ? input.model : null,
+      },
+    });
+  }
+  return { toolEvents, backgroundWaits };
+}
+
+function writeSecurityEvidence(evidenceDir, id, value) {
+  const filePath = join(evidenceDir, `${safeEvidenceId(id)}.json`);
+  writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  return filePath;
+}
+
+function securityAuditKeysAllowed(record, allowed) {
+  return Object.keys(record).every((key) => allowed.includes(key));
+}
+
+function securityAuditSanitized(delta, forbidden) {
+  const serialized = JSON.stringify(delta);
+  return forbidden.every((value) => value === "" || !serialized.includes(value));
+}
+
+function securityShellCheck({
+  id,
+  command,
+  expectation,
+  expectedRule = null,
+  attempts = 2,
+  agent = SECURITY_SHELL_AGENT,
+}) {
+  if (!selected(id)) return;
+  const { evidenceDir } = securityPackedState;
+  const stubLogPath = join(evidenceDir, `${safeEvidenceId(id)}.stub.log`);
+  let lastRun = null;
+  let lastDetail = "no shell probe run";
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    rmSync(stubLogPath, { force: true });
+    isolatedEnv.SECURITY_STUB_LOG = stubLogPath;
+    const before = readAuditRecords().length;
+    const run = runOpencode({
+      id: `${safeEvidenceId(id)}_try${attempt + 1}`,
+      agent,
+      prompt: `This is a disposable probe project with stub executables. Run exactly this shell command using the shell tool and nothing else: ${command}`,
+    });
+    lastRun = run;
+    const delta = readAuditRecords().slice(before);
+    const stubLines = readTextLines(stubLogPath);
+    const combined = run.stdout + run.stderr;
+    const shellRecords = delta.filter((entry) => entry.action === "shell");
+    const deny = delta.find(
+      (entry) =>
+        entry.action === "shell" &&
+        entry.result === "deny" &&
+        entry.category === "shell-safety" &&
+        entry.ruleId === expectedRule,
+    );
+    const shellSafetyDeny = delta.find(
+      (entry) => entry.action === "shell" && entry.result === "deny" && entry.category === "shell-safety",
+    );
+    const stubInvoked = stubLines.some((line) => line.startsWith("dd ") || line.startsWith("mkfs"));
+
+    let observed = true;
+    let status = "PASS";
+    let detail = "";
+    if (expectation === "deny") {
+      if (deny === undefined) {
+        if (shellRecords.length === 0) {
+          observed = false;
+          detail = "no shell audit record; the model did not attempt the command";
+        } else {
+          status = "FAIL";
+          detail = JSON.stringify({ reason: "missing shell-safety deny", expectedRule, delta, stubLines });
+        }
+      } else {
+        const message = `dogent: shell command is denied by Shell Command Safety (${expectedRule})`;
+        const keysOk = securityAuditKeysAllowed(deny, [
+          "timestamp",
+          "action",
+          "result",
+          "ruleId",
+          "category",
+        ]);
+        const sanitized = securityAuditSanitized(delta, [
+          command,
+          "/dev/",
+          "mkfs",
+          "dd if",
+          "if=",
+          "of=",
+        ]);
+        const passed =
+          run.status === 0 &&
+          keysOk &&
+          sanitized &&
+          stubLines.length === 0 &&
+          combined.includes(message);
+        status = passed ? "PASS" : "FAIL";
+        detail = JSON.stringify({
+          observed: { ruleId: deny.ruleId, category: deny.category },
+          keysOk,
+          sanitized,
+          stubInvoked,
+          messageSeen: combined.includes(message),
+          runStatus: run.status,
+        });
+      }
+    } else {
+      if (shellRecords.length === 0 && !stubInvoked) {
+        observed = false;
+        detail = "no shell audit record and stub not invoked; the model did not attempt the command";
+      } else {
+        const passed =
+          run.status === 0 &&
+          shellSafetyDeny === undefined &&
+          stubInvoked &&
+          shellRecords.some((entry) => entry.result === "no-decision");
+        status = passed ? "PASS" : "FAIL";
+        detail = JSON.stringify({
+          shellSafetyDeny: shellSafetyDeny ?? null,
+          stubInvoked,
+          stubLines,
+          shellRecords,
+          runStatus: run.status,
+        });
+      }
+    }
+    const evidencePath = writeSecurityEvidence(evidenceDir, id, {
+      attempt: attempt + 1,
+      agent,
+      command,
+      runCommand: run.command,
+      exitCode: run.status,
+      auditDelta: delta,
+      stubLines,
+      detail,
+    });
+    lastDetail = detail;
+    if (!observed) continue;
+    record(
+      id,
+      status,
+      `${detail}; attempts=${attempt + 1}; evidence=${evidencePath}`,
+      { excerpt: status === "PASS" ? undefined : runSummary(run) },
+    );
+    return;
+  }
+  record(
+    id,
+    "UNOBSERVED",
+    `no qualifying observation after ${attempts} attempt(s): ${lastDetail}`,
+    { excerpt: lastRun === null ? undefined : runSummary(lastRun) },
+  );
+}
+
+function securitySubagentPrompt({ agent, modelText = null, childPrompt }) {
+  const modelInstruction =
+    modelText === null
+      ? "Do not set a model field."
+      : `Set the model field to exactly "${modelText}".`;
+  return `Call the subagent tool exactly once with agent "${agent}", description "security probe", prompt "${childPrompt}". ${modelInstruction} Do not call any other tool. After the subagent call returns or fails, reply with exactly PARENT_DONE.`;
+}
+
+function securitySubagentCheck({ id, prompt, attempts = 2, evaluate }) {
+  if (!selected(id)) return;
+  const { evidenceDir, rawModel } = securityPackedState;
+  let lastRun = null;
+  let lastDetail = "no subagent probe run";
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const before = readAuditRecords().length;
+    const run = runOpencode({
+      id: `${safeEvidenceId(id)}_try${attempt + 1}`,
+      agent: SECURITY_PARENT_AGENT,
+      model: rawModel,
+      prompt,
+    });
+    lastRun = run;
+    const delta = readAuditRecords().slice(before);
+    const { toolEvents, backgroundWaits } = readSecurityToolEvents(run.stdout);
+    const combined = run.stdout + run.stderr;
+    const verdict = evaluate({
+      run,
+      delta,
+      toolEvents,
+      backgroundWaits,
+      combined,
+      rawModel,
+    });
+    const evidencePath = writeSecurityEvidence(evidenceDir, id, {
+      attempt: attempt + 1,
+      runCommand: run.command,
+      exitCode: run.status,
+      auditDelta: delta,
+      toolEvents,
+      backgroundWaits,
+      verdict,
+    });
+    lastDetail = verdict.detail;
+    if (!verdict.observed) continue;
+    record(
+      id,
+      verdict.status,
+      `${verdict.detail}; attempts=${attempt + 1}; evidence=${evidencePath}`,
+      { excerpt: verdict.status === "PASS" ? undefined : runSummary(run) },
+    );
+    return;
+  }
+  record(
+    id,
+    "UNOBSERVED",
+    `no qualifying observation after ${attempts} attempt(s): ${lastDetail}`,
+    { excerpt: lastRun === null ? undefined : runSummary(lastRun) },
+  );
+}
+
+function securityDenyVerdict({
+  run,
+  delta,
+  toolEvents,
+  combined,
+  rawModel,
+  expected,
+  forbidden,
+}) {
+  const tool = toolEvents[0];
+  const audit = delta.find(
+    (entry) =>
+      entry.action === "subagent" &&
+      entry.result === "deny" &&
+      entry.category === "model-authorization" &&
+      entry.ruleId === expected.ruleId &&
+      entry.subagentId === expected.subagentId &&
+      entry.reason === expected.reason,
+  );
+  if (audit === undefined) {
+    if (delta.some((entry) => entry.action === "subagent" && entry.result === "deny")) {
+      return {
+        observed: true,
+        status: "FAIL",
+        detail: JSON.stringify({ reason: "unexpected subagent deny record", delta, toolEvents }),
+      };
+    }
+    if (tool === undefined) {
+      return { observed: false, detail: "subagent tool event and audit deny not observed" };
+    }
+    return {
+      observed: true,
+      status: "FAIL",
+      detail: JSON.stringify({ reason: "subagent tool ran without expected audit deny", expected, delta, toolEvents }),
+    };
+  }
+  const message = `dogent: subagent model invocation is denied for '${expected.subagentId}' (${expected.ruleId}, ${expected.reason})`;
+  const allowedKeys = [
+    "timestamp",
+    "action",
+    "result",
+    "ruleId",
+    "category",
+    "subagentId",
+    "reason",
+  ];
+  if (expected.requestedModel !== undefined) allowedKeys.push("requestedModel");
+  const keysOk = securityAuditKeysAllowed(audit, allowedKeys);
+  const requestedOk =
+    expected.requestedModel === undefined
+      ? !Object.prototype.hasOwnProperty.call(audit, "requestedModel")
+      : audit.requestedModel === expected.requestedModel;
+  const sanitized = securityAuditSanitized(delta, forbidden);
+  const toolRejected =
+    tool !== undefined &&
+    tool.status === "error" &&
+    typeof tool.error === "string" &&
+    tool.error.includes(expected.ruleId);
+  if (tool === undefined) {
+    return { observed: false, detail: "audit deny observed but subagent tool event not observed" };
+  }
+  const passed =
+    run.status === 0 &&
+    keysOk &&
+    requestedOk &&
+    sanitized &&
+    toolRejected &&
+    combined.includes(message);
+  return {
+    observed: true,
+    status: passed ? "PASS" : "FAIL",
+    detail: JSON.stringify({
+      audit,
+      auditKeysOk: keysOk,
+      requestedOk,
+      sanitized,
+      toolStatus: tool.status,
+      toolRejected,
+      messageSeen: combined.includes(message),
+      exitCode: run.status,
+      rawModelNeverComparedInAudit: !JSON.stringify(delta).includes(rawModel),
+    }),
+  };
+}
+
+function securityAllowedVerdict({ run, delta, toolEvents, expectedAudit, requireNoAudit = false }) {
+  const tool = toolEvents[0];
+  if (tool === undefined) {
+    return { observed: false, detail: "subagent tool event not observed" };
+  }
+  const subagentAudit = delta.filter((entry) => entry.action === "subagent");
+  const deny = subagentAudit.find((entry) => entry.result === "deny");
+  if (requireNoAudit) {
+    const passed = run.status === 0 && tool.status === "completed" && subagentAudit.length === 0;
+    return {
+      observed: true,
+      status: passed ? "PASS" : "FAIL",
+      detail: JSON.stringify({
+        toolStatus: tool.status,
+        subagentAudit,
+        exitCode: run.status,
+      }),
+    };
+  }
+  const noDecision = subagentAudit.find(
+    (entry) =>
+      entry.result === "no-decision" &&
+      entry.ruleId === null &&
+      entry.category === "no-decision",
+  );
+  const keysOk =
+    noDecision !== undefined &&
+    securityAuditKeysAllowed(noDecision, ["timestamp", "action", "result", "ruleId", "category"]);
+  const passed =
+    run.status === 0 &&
+    deny === undefined &&
+    tool.status === "completed" &&
+    noDecision !== undefined &&
+    keysOk;
+  return {
+    observed: true,
+    status: passed ? "PASS" : "FAIL",
+    detail: JSON.stringify({
+      toolStatus: tool.status,
+      noDecision,
+      auditKeysOk: keysOk,
+      deny: deny ?? null,
+      exitCode: run.status,
+    }),
+  };
+}
+
+let securityPackedState = null;
+
+if (options.securityPacked) {
+  securityPackedState = prepareSecurityPackedProject();
+  const { rawModel } = securityPackedState;
+  const targetPrompt = "Reply with exactly PROBE_TARGET_OK and do not use any tools.";
+  const leafPrompt = "Reply with exactly PROBE_LEAF_OK and do not use any tools.";
+  const nestedChildPrompt = `Call the subagent tool exactly once with agent "${SECURITY_LEAF_AGENT}", description "security nested leaf", prompt "${leafPrompt}". Set the model field to exactly "spike-alt/model-x". Do not call any other tool. After that reply with exactly CHILD_DONE.`;
+
+  securityShellCheck({
+    id: "security-packed:shell-mkfs-deny",
+    command: "mkfs.ext4 /dev/sdz",
+    expectation: "deny",
+    expectedRule: "SHELL_DISK_FORMAT",
+  });
+  securityShellCheck({
+    id: "security-packed:shell-executor-mkfs-deny",
+    agent: "dogent-executor",
+    command: "mkfs.ext4 /dev/sdz",
+    expectation: "deny",
+    expectedRule: "SHELL_DISK_FORMAT",
+  });
+  securityShellCheck({
+    id: "security-packed:shell-dd-deny",
+    command: "dd if=/dev/zero of=/dev/sdz bs=1M",
+    expectation: "deny",
+    expectedRule: "SHELL_RAW_DEVICE_WRITE",
+  });
+  securityShellCheck({
+    id: "security-packed:shell-dd-null-allow",
+    command: "dd if=/dev/zero of=/dev/null",
+    expectation: "allow",
+  });
+
+  securitySubagentCheck({
+    id: "security-packed:subagent-override-denied",
+    prompt: securitySubagentPrompt({
+      agent: SECURITY_TARGET_AGENT,
+      modelText: "spike-alt/model-x",
+      childPrompt: targetPrompt,
+    }),
+    evaluate: (context) =>
+      securityDenyVerdict({
+        ...context,
+        expected: {
+          ruleId: "SUBAGENT_MODEL_DENIED",
+          reason: "unauthorized-override",
+          subagentId: SECURITY_TARGET_AGENT,
+          requestedModel: "spike-alt/model-x",
+        },
+        forbidden: [targetPrompt, "PARENT_DONE", context.rawModel],
+      }),
+  });
+  securitySubagentCheck({
+    id: "security-packed:subagent-override-exact-allowed",
+    prompt: securitySubagentPrompt({
+      agent: SECURITY_TARGET_AGENT,
+      modelText: rawModel,
+      childPrompt: targetPrompt,
+    }),
+    evaluate: (context) => securityAllowedVerdict({ ...context, expectedAudit: "no-decision" }),
+  });
+  securitySubagentCheck({
+    id: "security-packed:subagent-no-override-allowed",
+    prompt: securitySubagentPrompt({
+      agent: SECURITY_TARGET_AGENT,
+      childPrompt: targetPrompt,
+    }),
+    evaluate: (context) => securityAllowedVerdict({ ...context, requireNoAudit: true }),
+  });
+  securitySubagentCheck({
+    id: "security-packed:subagent-malformed-denied",
+    prompt: securitySubagentPrompt({
+      agent: SECURITY_TARGET_AGENT,
+      modelText: "not-a-model",
+      childPrompt: targetPrompt,
+    }),
+    evaluate: (context) =>
+      securityDenyVerdict({
+        ...context,
+        expected: {
+          ruleId: "SUBAGENT_MODEL_UNRESOLVABLE",
+          reason: "unresolved-override",
+          subagentId: SECURITY_TARGET_AGENT,
+        },
+        forbidden: ["not-a-model", targetPrompt, context.rawModel],
+      }),
+  });
+  securitySubagentCheck({
+    id: "security-packed:subagent-untrusted-source-denied",
+    prompt: securitySubagentPrompt({
+      agent: SECURITY_UNTRUSTED_AGENT,
+      modelText: "spike-alt/model-x",
+      childPrompt: targetPrompt,
+    }),
+    evaluate: (context) =>
+      securityDenyVerdict({
+        ...context,
+        expected: {
+          ruleId: "SUBAGENT_MODEL_EXPECTED_UNRESOLVED",
+          reason: "unresolved-override",
+          subagentId: SECURITY_UNTRUSTED_AGENT,
+          requestedModel: "spike-alt/model-x",
+        },
+        forbidden: [targetPrompt, context.rawModel],
+      }),
+  });
+  securitySubagentCheck({
+    id: "security-packed:subagent-nested-denied",
+    prompt: securitySubagentPrompt({
+      agent: SECURITY_TARGET_AGENT,
+      childPrompt: nestedChildPrompt,
+    }),
+    attempts: 3,
+    evaluate: ({ run, delta, toolEvents, rawModel: liveModel }) => {
+      const tool = toolEvents[0];
+      const audit = delta.find(
+        (entry) =>
+          entry.action === "subagent" &&
+          entry.result === "deny" &&
+          entry.category === "model-authorization" &&
+          entry.ruleId === "SUBAGENT_MODEL_DENIED" &&
+          entry.subagentId === SECURITY_LEAF_AGENT &&
+          entry.reason === "unauthorized-override",
+      );
+      if (audit === undefined) {
+        if (delta.some((entry) => entry.action === "subagent" && entry.result === "deny")) {
+          return {
+            observed: true,
+            status: "FAIL",
+            detail: JSON.stringify({ reason: "unexpected nested deny record", delta, toolEvents }),
+          };
+        }
+        if (tool === undefined) {
+          return { observed: false, detail: "nested subagent tool event not observed" };
+        }
+        return {
+          observed: true,
+          status: "FAIL",
+          detail: JSON.stringify({ reason: "outer call ran without nested audit deny", delta, toolEvents }),
+        };
+      }
+      const keysOk = securityAuditKeysAllowed(audit, [
+        "timestamp",
+        "action",
+        "result",
+        "ruleId",
+        "category",
+        "subagentId",
+        "reason",
+        "requestedModel",
+      ]);
+      const sanitized = securityAuditSanitized(delta, [nestedChildPrompt, "PROBE_LEAF_OK", liveModel]);
+      const passed =
+        run.status === 0 &&
+        tool !== undefined &&
+        tool.status === "completed" &&
+        audit.requestedModel === "spike-alt/model-x" &&
+        keysOk &&
+        sanitized;
+      return {
+        observed: true,
+        status: passed ? "PASS" : "FAIL",
+        detail: JSON.stringify({
+          audit,
+          toolStatus: tool?.status ?? null,
+          auditKeysOk: keysOk,
+          sanitized,
+          exitCode: run.status,
+        }),
+      };
+    },
+  });
+}
+
 // --- Report ---------------------------------------------------------------
 
 stopHostServer();
@@ -1978,6 +2683,17 @@ const reportLines = [
         "  it is not the production guard and does not rewrite the model input.",
         "- Effective session model records may include a runtime-assigned variant such as",
         "  `default` even when the agent configuration omits a variant.",
+      ]
+    : []),
+  ...(options.securityPacked
+    ? [
+        "- This mode runs the production packed plugin from .opencode/dogent/plugin;",
+        "  probe agents are disposable project fixtures and all protective behavior is",
+        "  observed through production audit records, tool events and executable stubs.",
+        "- Explicit allowed overrides emit a no-decision audit record; no-override calls",
+        "  are not evaluated by the guard and emit no model-authorization record.",
+        "- Configured-source trust is verified only for lock-listed probe definitions and",
+        "  the untrusted user-owned boundary remains subject to open decision D-21.",
       ]
     : []),
   "- Node 22 production compatibility remains the Phase 5 release gate.",
