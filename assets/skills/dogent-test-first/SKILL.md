@@ -40,5 +40,6 @@ criterion.
 
 ## Stop conditions
 
-Stop when a criterion is ambiguous or an existing test contradicts the
-requirement; the human decides which one is authoritative.
+Stop when a criterion is ambiguous, an existing test contradicts the
+requirement, or satisfying the test requires an unapproved scope, dependency or
+architecture change; the human decides which direction is authoritative.

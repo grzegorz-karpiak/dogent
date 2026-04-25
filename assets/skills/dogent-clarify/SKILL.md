@@ -36,6 +36,8 @@ user intent, scope, permissions or approval.
 ## Checks
 
 - Every question has a decision it changes.
+- Questions never ask for secret values; ask about access or permission without
+  exposing credentials.
 - No fact is invented and no answer is attributed to the human without support.
 - Blocking questions are not silently converted into assumptions.
 

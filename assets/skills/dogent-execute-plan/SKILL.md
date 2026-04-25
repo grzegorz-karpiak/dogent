@@ -40,6 +40,9 @@ human intent, scope, permissions or approval.
 - Every acceptance criterion is covered with evidence.
 - The diff contains no unrelated changes.
 - No workflow document, lock, config or plugin asset was edited.
+- Subagents are used only when the task genuinely benefits; a configured model
+  is never overridden or substituted, and a denied or unavailable delegation
+  stops for the human.
 - The verification output is real, not assumed.
 
 ## Output

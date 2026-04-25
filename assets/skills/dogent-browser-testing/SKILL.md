@@ -23,8 +23,9 @@ fails and its evidence needs interpretation.
 3. Use assertions that wait for the expected state instead of fixed delays.
 4. Capture a screenshot and relevant console or network logs at the point of
    failure, and on success only when the plan asks for one capture.
-5. Report the observed result: what the browser showed, what the assertion
-   proved and what remains inferred.
+5. Report only what was observed: what the browser showed, what the assertion
+   proved and what remains inferred. When evidence is missing, stale or partial,
+   mark the result inconclusive or failed instead of passed.
 
 ## Checks
 
@@ -32,6 +33,8 @@ fails and its evidence needs interpretation.
 - Selectors are user-facing and stable.
 - A screenshot or log is evidence of what was observed, not proof of behavior
   that was not exercised.
+- No screenshot, log or result is fabricated; insufficient evidence is not
+  reported as success.
 - No secrets or personal data appear in captured artifacts.
 
 ## Output

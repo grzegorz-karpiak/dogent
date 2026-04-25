@@ -30,7 +30,8 @@ existing tasks need scope, ordering or verification details.
 ## Checks
 
 - IDs are unique and ordered.
-- Every unfinished task carries `Files:` and `Test:`.
+- Unfinished tasks carry the machine-readable tail.
+- Never set or clear `[!]` without explicit human direction; report the blocker and ask.
 - Tasks stay small enough for one reviewable diff.
 - No acceptance criteria are added to the BACKLOG grammar; those belong in
   `docs/PLAN.md`.

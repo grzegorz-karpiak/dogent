@@ -34,6 +34,7 @@ architecture note or any technical document that must stay consistent with
 
 - Facts are traceable to a source; proposals are marked as proposals.
 - Assumptions and open questions are visible, not buried in prose.
+- Open questions are recorded rather than resolved by guessing.
 - No decision is attributed to the human without evidence.
 
 ## Output
