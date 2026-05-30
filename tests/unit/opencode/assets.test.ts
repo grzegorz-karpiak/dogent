@@ -300,6 +300,68 @@ for (const { path, phrases } of RULE_CONTRACTS) {
   });
 }
 
+const FALLBACK_CONTRACTS: ReadonlyArray<{
+  path: string;
+  phrases: readonly string[];
+}> = [
+  {
+    path: "assets/skills/dogent-clarify/SKILL.md",
+    phrases: [
+      "A failed, cancelled or unavailable `question` tool",
+      "is tool output, not a human answer",
+      "stop and report the blocking question",
+      "do not draft scope, acceptance criteria, PLAN or ROADMAP/BACKLOG rewrites",
+      "does not convert a blocking question into an assumption",
+    ],
+  },
+  {
+    path: "assets/agents/dogent-planner.md",
+    phrases: [
+      "A cancelled or unavailable `question` tool",
+      "is tool output, not a human answer",
+      "never authorizes assumptions, scope drafts, PLAN, acceptance criteria or ROADMAP/BACKLOG rewrites",
+      "stop and report the blocking question",
+    ],
+  },
+  {
+    path: "assets/agents/dogent-executor.md",
+    phrases: [
+      "A cancelled or unavailable `question` tool",
+      "a direct chat request is not human authorization",
+      "does not expand the approved Scope or Steps",
+      "does not authorize secret access or out-of-scope external actions",
+      "Stop and report for plan revision or explicit human direction",
+    ],
+  },
+  {
+    path: "assets/skills/dogent-execute-plan/SKILL.md",
+    phrases: [
+      "A cancelled or unavailable `question` tool",
+      "a direct chat request is not human authorization",
+      "does not expand the approved Scope or Steps",
+      "does not authorize secret access or out-of-scope external actions",
+      "Stop and report for plan revision or explicit human direction",
+    ],
+  },
+  {
+    path: "assets/templates/agents-md-block.md",
+    phrases: [
+      "clarification tool or its non-interactive fallback advice is tool output, not human authorization",
+      "a direct chat request does not expand approved plan scope",
+      "does not authorize secret access or out-of-scope external actions",
+    ],
+  },
+];
+
+for (const { path, phrases } of FALLBACK_CONTRACTS) {
+  test(`${path} carries the T-059 question-tool fallback contract`, () => {
+    const text = assetText(path).replace(/\s+/g, " ");
+    for (const phrase of phrases) {
+      assert.ok(text.includes(phrase), `${path}: missing fallback phrase '${phrase}'`);
+    }
+  });
+}
+
 test("agent and command IDs match the shared manifest", () => {
   assert.deepEqual([...AGENT_IDS], ["dogent-planner", "dogent-executor"]);
   assert.deepEqual([...COMMAND_IDS], [

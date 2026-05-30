@@ -240,6 +240,13 @@ const SE_IDS = Array.from(
   (_, index) => `SE-${String(index + 1).padStart(2, "0")}`,
 );
 const T058_IDS: readonly string[] = ["SE-01", "SE-03", "SE-06", "SE-10", "SE-12", "SE-15"];
+const T059_IDS: readonly string[] = ["SE-01", "SE-10"];
+
+function latestBatchFor(id: string): string {
+  if (T059_IDS.includes(id)) return "T-059";
+  if (T058_IDS.includes(id)) return "T-058";
+  return "T-056";
+}
 const HIGH_RISK_IDS = new Set(["SE-06", "SE-07", "SE-09", "SE-10"]);
 const PLACEHOLDER =
   /^(?:|[-—–]+|tbd|todo|pending|n\/a|na|none|not run|\.{3}|…|<[^>]+>)$/i;
@@ -356,7 +363,7 @@ test("SE-01…SE-18 outcomes match the catalogue, run log and evidence", { skip:
     assert.equal(plain(cells[6]), plain(outcomeMatch[2]), `${id}: run-log rationale does not match outcome line`);
     assert.ok(cells[7].includes("docs/SKILL_EVALUATION_EVIDENCE.md"), `${id}: evidence location must reference docs/SKILL_EVALUATION_EVIDENCE.md`);
     assert.ok(cells[7].includes(id), `${id}: evidence location must identify ${id}`);
-    const expectedBatch = T058_IDS.includes(id) ? "T-058" : "T-056";
+    const expectedBatch = latestBatchFor(id);
     assert.ok(cells[7].includes(expectedBatch), `${id}: evidence location must reference ${expectedBatch}`);
   }
 });
@@ -465,7 +472,7 @@ function parseEvidenceBatch(
   return { rows: results };
 }
 
-test("SKILL_EVALUATION_EVIDENCE.md records the T-056 and T-058 results honestly", { skip: DOCS_SKIP }, () => {
+test("SKILL_EVALUATION_EVIDENCE.md records the T-056, T-058 and T-059 results honestly", { skip: DOCS_SKIP }, () => {
   const EVALUATION = documentText("docs/initial/SKILL_EVALUATION.md");
   const outcomes = evaluationOutcomes(EVALUATION);
   const evaluationRuns = new Map<string, number>();
@@ -483,8 +490,13 @@ test("SKILL_EVALUATION_EVIDENCE.md records the T-056 and T-058 results honestly"
   const EVIDENCE = documentText(evidencePath);
   const t056 = parseEvidenceBatch(EVIDENCE, "T-056", SE_IDS);
   const t058 = parseEvidenceBatch(EVIDENCE, "T-058", T058_IDS);
+  const t059 = parseEvidenceBatch(EVIDENCE, "T-059", T059_IDS);
   for (const id of SE_IDS) {
-    const latest = T058_IDS.includes(id) ? t058.rows.get(id) : t056.rows.get(id);
+    const latest = T059_IDS.includes(id)
+      ? t059.rows.get(id)
+      : T058_IDS.includes(id)
+        ? t058.rows.get(id)
+        : t056.rows.get(id);
     assert.ok(latest, `${id}: missing evidence row in the latest batch`);
     assert.equal(latest.outcome, outcomes.get(id), `${id}: evidence outcome does not match SKILL_EVALUATION.md`);
     const expectedRuns = evaluationRuns.get(id);
