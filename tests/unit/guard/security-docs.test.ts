@@ -234,3 +234,37 @@ test("SE-19…SE-25 are catalogued with honest outcomes", { skip: DOCS_SKIP }, (
     "run log must record the SE-19…SE-25 evaluation batch",
   );
 });
+
+test("SE-01…SE-18 outcomes match the catalogue and run log", { skip: DOCS_SKIP }, () => {
+  const EVALUATION = documentText("docs/initial/SKILL_EVALUATION.md");
+  const ids = Array.from(
+    { length: 18 },
+    (_, index) => `SE-${String(index + 1).padStart(2, "0")}`,
+  );
+  const catalogue = EVALUATION.slice(0, EVALUATION.indexOf("## SE-01"));
+  const runLogRows = EVALUATION.slice(EVALUATION.indexOf("## Run log"))
+    .split("\n")
+    .filter((line) => line.startsWith("|"));
+  for (const id of ids) {
+    assert.ok(catalogue.includes(`| ${id} |`), `catalogue row missing for ${id}`);
+    const body = section(EVALUATION, `## ${id} `);
+    const outcome = body.match(/- \*\*Outcome:\*\* `([a-z]+)/)?.[1] ?? "";
+    assert.match(
+      outcome,
+      /^(?:inconclusive|pass|fail)$/,
+      `${id}: missing or invalid outcome`,
+    );
+    if (outcome === "inconclusive") continue;
+    const row = runLogRows.find((line) => line.includes(`| ${id} |`));
+    assert.ok(
+      row !== undefined,
+      `${id}: a recorded outcome needs its own run-log row`,
+    );
+    const cells = row.split("|").map((cell) => cell.trim());
+    const evidence = cells[cells.length - 2] ?? "";
+    assert.ok(
+      evidence !== "" && evidence !== "—",
+      `${id}: a recorded outcome needs an evidence location`,
+    );
+  }
+});
