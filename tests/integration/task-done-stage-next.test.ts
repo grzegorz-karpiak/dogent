@@ -409,6 +409,9 @@ test("task done respects a declined confirmation", async () => {
 
 test("task done refuses when a workflow input changes during verification", async () => {
   const root = await taskDoneProject("task-done-snapshot-");
+  const planBefore = read(root, "docs/PLAN.md");
+  const approvalsBefore = read(root, ".dogent/approvals.json");
+  const roadmapBefore = read(root, "docs/ROADMAP.md");
   const outcome = await runTaskDone(root, ["--yes", "--json"], {
     shell: fakeShell(() => {
       write(root, "docs/BACKLOG.md", `${read(root, "docs/BACKLOG.md")}extra\n`);
@@ -419,6 +422,33 @@ test("task done refuses when a workflow input changes during verification", asyn
   assert.equal(outcome.response.data.closed, false);
   assert.equal(outcome.response.data.snapshot.unchanged, false);
   assert.ok(outcome.response.data.snapshot.changedPaths.includes("docs/BACKLOG.md"));
+  assert.ok(diagnosticCodes(outcome.response).includes("TASK_SNAPSHOT_CHANGED"));
+  assert.equal(read(root, "docs/PLAN.md"), planBefore);
+  assert.equal(read(root, ".dogent/approvals.json"), approvalsBefore);
+  assert.equal(read(root, "docs/ROADMAP.md"), roadmapBefore);
+  assert.equal(existsSync(join(root, "docs/PLAN.md")), true);
+  assert.equal(existsSync(join(root, ".dogent/cli.lock")), false);
+});
+
+test("task done is refused while another process holds the CLI lock", async () => {
+  const root = await taskDoneProject("task-done-locked-");
+  // A live owner record: the PID is this process, so the lock is "active" and
+  // must never be removed by the refused command.
+  write(
+    root,
+    ".dogent/cli.lock",
+    `${JSON.stringify({
+      pid: process.pid,
+      hostname: osHostname(),
+      startedAt: new Date(NOW_MS).toISOString(),
+      command: "sync",
+    })}\n`,
+  );
+  const before = tree(root);
+  const outcome = await runTaskDone(root, ["--yes", "--json"]);
+  assert.equal(outcome.exitCode, 2, JSON.stringify(outcome.response));
+  assert.ok(diagnosticCodes(outcome.response).includes("LOCK_ACTIVE"));
+  assert.deepEqual(tree(root), before);
   assert.equal(existsSync(join(root, "docs/PLAN.md")), true);
 });
 

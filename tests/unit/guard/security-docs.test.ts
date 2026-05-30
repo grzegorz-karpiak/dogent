@@ -90,6 +90,54 @@ test("exactly one active specification revision is declared", { skip: DOCS_SKIP 
   );
 });
 
+// Every limitation required by §13 Phase 4 must stay stated in SECURITY.md.
+test("SECURITY.md states every limitation required by Phase 4", () => {
+  const flat = SECURITY.replace(/\s+/g, " ");
+  const required: Array<[string, string]> = [
+    ["secret redaction", "No secret redaction in v1."],
+    ["shell/process coverage", "Shell and process coverage is incomplete."],
+    [
+      "MCP/custom tools",
+      "MCP/custom tools and subprocesses may be outside the hook",
+    ],
+    [
+      "shared approvals",
+      "Approvals are shared project state, not authenticated identity.",
+    ],
+    ["plan hash", "plan hash detects content mismatch, not who approved"],
+    ["forged approvals", "rewrite or forge a consistent approval record"],
+    [
+      "human-approved verification",
+      "including a human-approved verification command",
+    ],
+    [
+      "tamper-proof approvals",
+      "Plugin edit denial does not make approvals tamper-proof.",
+    ],
+    [
+      "[!] ownership",
+      "not an actor-authenticated or field-level-enforced control",
+    ],
+    [
+      "task-done review",
+      "Task completion is human-reviewed, not cryptographically bound.",
+    ],
+    [
+      "verification side effects",
+      "verification command is user-supplied and unsandboxed.",
+    ],
+    ["lock scope", "serializes only cooperating Dōgent processes"],
+    ["lock non-coverage", "does not block agents, editors, scripts or MCP tools"],
+    ["residual race", "narrow race before the committed marker"],
+  ];
+  for (const [label, phrase] of required) {
+    assert.ok(
+      flat.includes(phrase),
+      `SECURITY.md: missing ${label} limitation: "${phrase}"`,
+    );
+  }
+});
+
 test("SECURITY.md makes no unnegated protection claim", () => {
   const claims: Array<[RegExp, string]> = [
     [

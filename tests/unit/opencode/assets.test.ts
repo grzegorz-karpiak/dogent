@@ -202,6 +202,24 @@ test("all 11 official skills exist with path-derived YAML frontmatter", () => {
   }
 });
 
+test("dogent-execute-plan states the completion-report and human-review contract", () => {
+  const path = "assets/skills/dogent-execute-plan/SKILL.md";
+  const text = assetText(path).replace(/\s+/g, " ");
+  for (const phrase of [
+    "The completion report:",
+    "outcome",
+    "changed files",
+    "criterion-by-criterion evidence",
+    "verification result",
+    "deviations",
+    "risks and unverified items",
+    "Wait for human review and authorization before `task done`",
+    "never invoke it autonomously",
+  ]) {
+    assert.ok(text.includes(phrase), `${path}: missing '${phrase}'`);
+  }
+});
+
 test("agent and command IDs match the shared manifest", () => {
   assert.deepEqual([...AGENT_IDS], ["dogent-planner", "dogent-executor"]);
   assert.deepEqual([...COMMAND_IDS], [
