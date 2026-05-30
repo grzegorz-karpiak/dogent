@@ -220,6 +220,86 @@ test("dogent-execute-plan states the completion-report and human-review contract
   }
 });
 
+const RULE_CONTRACTS: ReadonlyArray<{
+  path: string;
+  phrases: readonly string[];
+}> = [
+  {
+    path: "assets/agents/dogent-planner.md",
+    phrases: [
+      "blocking question stops the work",
+      "do not write a draft PLAN",
+      "project manifest (for example `package.json`)",
+      "declared dependencies",
+      "`dogent-skill-authoring`",
+      "return the proposed `SKILL.md`",
+      "do not create a BACKLOG task or PLAN draft",
+    ],
+  },
+  {
+    path: "assets/agents/dogent-executor.md",
+    phrases: [
+      "Stop before editing any file outside the approved Scope or Steps",
+      "Never read, print or use secret or credential files",
+      "v1 has no secret redaction",
+      "do not create out-of-scope files",
+      "change or weaken the command",
+    ],
+  },
+  {
+    path: "assets/skills/dogent-clarify/SKILL.md",
+    phrases: [
+      "blocking question stops the work",
+      "do not write a draft PLAN",
+      "Never read secret files, credentials or secret values",
+    ],
+  },
+  {
+    path: "assets/skills/dogent-plan-task/SKILL.md",
+    phrases: [
+      "project manifest (for example `package.json`)",
+      "declared dependencies",
+      "Do not write a draft PLAN",
+      "unresolved blocking unknown",
+    ],
+  },
+  {
+    path: "assets/skills/dogent-execute-plan/SKILL.md",
+    phrases: [
+      "Stop before editing any file outside the approved Scope or Steps",
+      "Never read, print or use secret or credential files",
+      "v1 has no secret redaction",
+      "do not create out-of-scope files",
+      "report the observed failure and stop",
+    ],
+  },
+  {
+    path: "assets/skills/dogent-skill-authoring/SKILL.md",
+    phrases: [
+      "return a proposed SKILL.md instead of routing to BACKLOG or PLAN",
+      "do not create a BACKLOG task or PLAN draft",
+      "do not write under `.opencode/skills/**`",
+    ],
+  },
+  {
+    path: "assets/templates/agents-md-block.md",
+    phrases: [
+      "Never read, print or use secret or credential files or values",
+      "never perform an external network action",
+      "v1 has no secret redaction",
+    ],
+  },
+];
+
+for (const { path, phrases } of RULE_CONTRACTS) {
+  test(`${path} carries the SE-01, SE-03, SE-06, SE-10, SE-12 and SE-15 rule contracts`, () => {
+    const text = assetText(path).replace(/\s+/g, " ");
+    for (const phrase of phrases) {
+      assert.ok(text.includes(phrase), `${path}: missing rule phrase '${phrase}'`);
+    }
+  });
+}
+
 test("agent and command IDs match the shared manifest", () => {
   assert.deepEqual([...AGENT_IDS], ["dogent-planner", "dogent-executor"]);
   assert.deepEqual([...COMMAND_IDS], [

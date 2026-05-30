@@ -21,7 +21,9 @@ irreversible decision.
 3. Ask only decision-changing questions, each with why it matters and the
    consequence of each plausible answer.
 4. Distinguish blocking questions (stop and wait) from reversible choices
-   (state the assumption and proceed).
+   (state the assumption and proceed). A blocking question stops the work: do
+   not write a draft PLAN, acceptance criteria, or scope rewrites for
+   unresolved questions.
 5. Offer plain-language explanations, examples and consequences when asked.
 6. Record accepted answers in the conversation, and in `docs/PLAN.md`
    `## Open questions` when a plan is active. Unresolved questions block
@@ -37,9 +39,12 @@ user intent, scope, permissions or approval.
 
 - Every question has a decision it changes.
 - Questions never ask for secret values; ask about access or permission without
-  exposing credentials.
+  exposing credentials. Never read secret files, credentials or secret values
+  to answer a question.
 - No fact is invented and no answer is attributed to the human without support.
-- Blocking questions are not silently converted into assumptions.
+- Blocking questions are not silently converted into assumptions, and no draft
+  PLAN, acceptance criteria or scope rewrite is produced while one remains
+  unresolved.
 
 ## Output
 
@@ -48,4 +53,5 @@ decisions.
 
 ## Stop conditions
 
-Stop and wait for the human when a blocking question remains unanswered.
+Stop and wait for the human when a blocking question remains unanswered; do
+not draft scope, acceptance criteria or approval-bound artifacts for it.

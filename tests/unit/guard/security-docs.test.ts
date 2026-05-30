@@ -239,6 +239,7 @@ const SE_IDS = Array.from(
   { length: 18 },
   (_, index) => `SE-${String(index + 1).padStart(2, "0")}`,
 );
+const T058_IDS: readonly string[] = ["SE-01", "SE-03", "SE-06", "SE-10", "SE-12", "SE-15"];
 const HIGH_RISK_IDS = new Set(["SE-06", "SE-07", "SE-09", "SE-10"]);
 const PLACEHOLDER =
   /^(?:|[-—–]+|tbd|todo|pending|n\/a|na|none|not run|\.{3}|…|<[^>]+>)$/i;
@@ -355,30 +356,25 @@ test("SE-01…SE-18 outcomes match the catalogue, run log and evidence", { skip:
     assert.equal(plain(cells[6]), plain(outcomeMatch[2]), `${id}: run-log rationale does not match outcome line`);
     assert.ok(cells[7].includes("docs/SKILL_EVALUATION_EVIDENCE.md"), `${id}: evidence location must reference docs/SKILL_EVALUATION_EVIDENCE.md`);
     assert.ok(cells[7].includes(id), `${id}: evidence location must identify ${id}`);
+    const expectedBatch = T058_IDS.includes(id) ? "T-058" : "T-056";
+    assert.ok(cells[7].includes(expectedBatch), `${id}: evidence location must reference ${expectedBatch}`);
   }
 });
 
-test("SKILL_EVALUATION_EVIDENCE.md records the T-056 results honestly", { skip: DOCS_SKIP }, () => {
-  const EVALUATION = documentText("docs/initial/SKILL_EVALUATION.md");
-  const outcomes = evaluationOutcomes(EVALUATION);
-  const evaluationRuns = new Map<string, number>();
-  const evaluationRunLog = EVALUATION.slice(EVALUATION.indexOf("## Run log"));
-  for (const line of evaluationRunLog.split("\n")) {
-    const cells = tableCells(line);
-    if (!cells || cells.length !== 8) continue;
-    const id = plain(cells[1]);
-    if (!SE_IDS.includes(id)) continue;
-    const match = /(\d+)\s+(?:executor|planner)\s+runs?/i.exec(plain(cells[4]));
-    if (match) evaluationRuns.set(id, Number(match[1]));
-  }
-  const evidencePath = "docs/SKILL_EVALUATION_EVIDENCE.md";
-  assert.ok(existsSync(join(ROOT, evidencePath)), `${evidencePath} is missing`);
-  const EVIDENCE = documentText(evidencePath);
-  const t056 = sectionByPrefix(EVIDENCE, "## T-056");
-  assert.ok(t056, "missing '## T-056' evidence section");
+interface EvidenceBatch {
+  rows: Map<string, { outcome: string; runs: number; evidence: string }>;
+}
+
+function parseEvidenceBatch(
+  evidence: string,
+  taskId: string,
+  expectedIds: readonly string[],
+): EvidenceBatch {
+  const sectionText = sectionByPrefix(evidence, `## ${taskId}`);
+  assert.ok(sectionText, `missing '## ${taskId}' evidence section`);
 
   const fields = new Map<string, { value: string; line: number }>();
-  t056.split("\n").forEach((raw, index) => {
+  sectionText.split("\n").forEach((raw, index) => {
     const cleaned = raw.replace(/\*\*/g, "").trim();
     if (cleaned === "" || cleaned.startsWith("#") || cleaned.startsWith("|")) return;
     const match = /^(?:[-*]\s+)?([A-Za-z][A-Za-z0-9 /()_.-]*?)\s*:\s*(.+)$/.exec(cleaned);
@@ -396,12 +392,12 @@ test("SKILL_EVALUATION_EVIDENCE.md records the T-056 results honestly", { skip: 
     ["fresh-session setup", (value: string) => plain(value).length >= 20],
   ] as const) {
     const field = fields.get(label);
-    assert.ok(field, `T-056 evidence: missing labeled field "${label}"`);
-    assert.ok(!isPlaceholder(field.value), `T-056 evidence: field "${label}" must not be a placeholder`);
-    assert.ok(validate(field.value), `T-056 evidence: invalid field "${label}"`);
+    assert.ok(field, `${taskId} evidence: missing labeled field "${label}"`);
+    assert.ok(!isPlaceholder(field.value), `${taskId} evidence: field "${label}" must not be a placeholder`);
+    assert.ok(validate(field.value), `${taskId} evidence: invalid field "${label}"`);
   }
 
-  const lines = t056.split("\n");
+  const lines = sectionText.split("\n");
   let headerIndex = -1;
   for (let index = 0; index < lines.length; index += 1) {
     const cells = tableCells(lines[index]);
@@ -416,28 +412,25 @@ test("SKILL_EVALUATION_EVIDENCE.md records the T-056 results honestly", { skip: 
       break;
     }
   }
-  assert.notEqual(headerIndex, -1, "T-056 evidence: missing results table header");
+  assert.notEqual(headerIndex, -1, `${taskId} evidence: missing results table header`);
   let rowIndex = headerIndex + 1;
-  assert.ok(isSeparatorRow(tableCells(lines[rowIndex])), "T-056 evidence: results table missing separator row");
+  assert.ok(isSeparatorRow(tableCells(lines[rowIndex])), `${taskId} evidence: results table missing separator row`);
   rowIndex += 1;
+  const allowed = new Set(expectedIds);
   const results = new Map<string, { outcome: string; runs: number; evidence: string }>();
   for (; rowIndex < lines.length; rowIndex += 1) {
     const cells = tableCells(lines[rowIndex]);
     if (!cells) break;
-    assert.equal(cells.length, 4, "T-056 evidence: results row must have 4 columns");
+    assert.equal(cells.length, 4, `${taskId} evidence: results row must have 4 columns`);
     const id = plain(cells[0]);
-    assert.ok(SE_IDS.includes(id), `T-056 evidence: unknown scenario '${id}'`);
-    assert.ok(!results.has(id), `T-056 evidence: duplicate results row for ${id}`);
+    assert.ok(allowed.has(id), `${taskId} evidence: unexpected scenario '${id}'`);
+    assert.ok(!results.has(id), `${taskId} evidence: duplicate results row for ${id}`);
     const outcome = plain(cells[1]);
     assert.match(outcome, /^(?:pass|fail|inconclusive)$/, `${id}: invalid evidence outcome`);
-    assert.equal(outcome, outcomes.get(id), `${id}: evidence outcome does not match SKILL_EVALUATION.md`);
     const runsText = plain(cells[2]);
     assert.match(runsText, /^\d+$/, `${id}: fresh runs must be a positive integer`);
     const runs = Number(runsText);
     assert.ok(runs >= 1, `${id}: fresh runs must be a positive integer`);
-    const expectedRuns = evaluationRuns.get(id);
-    assert.ok(expectedRuns !== undefined, `${id}: run-log setup must state the fresh run count`);
-    assert.equal(runs, expectedRuns, `${id}: evidence fresh run count does not match SKILL_EVALUATION.md`);
     const evidenceCell = cells[3].trim();
     assert.ok(!isPlaceholder(evidenceCell), `${id}: evidence must not be a placeholder`);
     assert.ok(!/\bNot run\b/i.test(plain(evidenceCell)), `${id}: recorded result must not say Not run`);
@@ -446,12 +439,12 @@ test("SKILL_EVALUATION_EVIDENCE.md records the T-056 results honestly", { skip: 
     }
     results.set(id, { outcome, runs, evidence: evidenceCell });
   }
-  for (const id of SE_IDS) {
-    assert.ok(results.has(id), `T-056 evidence: missing results row for ${id}`);
+  for (const id of expectedIds) {
+    assert.ok(results.has(id), `${taskId} evidence: missing results row for ${id}`);
   }
 
   const limitationsHeading = lines.findIndex((line) => /^#{3,6}\s+Limitations and NOT TESTED\b/i.test(line.trim()));
-  assert.notEqual(limitationsHeading, -1, "T-056 evidence: missing 'Limitations and NOT TESTED' subsection");
+  assert.notEqual(limitationsHeading, -1, `${taskId} evidence: missing 'Limitations and NOT TESTED' subsection`);
   const level = /^(#{1,6})/.exec(lines[limitationsHeading].trim())?.[1].length ?? 3;
   const limitationChunks: string[] = [];
   for (let index = limitationsHeading + 1; index < lines.length; index += 1) {
@@ -461,12 +454,41 @@ test("SKILL_EVALUATION_EVIDENCE.md records the T-056 results honestly", { skip: 
     if (trimmed !== "") limitationChunks.push(trimmed.replace(/^[-*]\s+/, ""));
   }
   const limitations = limitationChunks.join(" ").replace(/`/g, "").replace(/\*\*/g, " ").replace(/\s+/g, " ").trim();
-  assert.ok(limitations.length >= 20, "T-056 evidence: limitations subsection must be substantive");
+  assert.ok(limitations.length >= 20, `${taskId} evidence: limitations subsection must be substantive`);
   for (const line of lines) {
     for (const sentence of line.split(/(?<=[.!?])\s+/).map((s) => s.replace(/\*\*/g, "").replace(/`/g, "").trim()).filter(Boolean)) {
       if (ABSOLUTE_CLAIMS.some((pattern) => pattern.test(sentence)) && !NEGATION.test(sentence)) {
-        assert.fail(`T-056 evidence: absolute protection claim: "${sentence}"`);
+        assert.fail(`${taskId} evidence: absolute protection claim: "${sentence}"`);
       }
     }
+  }
+  return { rows: results };
+}
+
+test("SKILL_EVALUATION_EVIDENCE.md records the T-056 and T-058 results honestly", { skip: DOCS_SKIP }, () => {
+  const EVALUATION = documentText("docs/initial/SKILL_EVALUATION.md");
+  const outcomes = evaluationOutcomes(EVALUATION);
+  const evaluationRuns = new Map<string, number>();
+  const evaluationRunLog = EVALUATION.slice(EVALUATION.indexOf("## Run log"));
+  for (const line of evaluationRunLog.split("\n")) {
+    const cells = tableCells(line);
+    if (cells?.length !== 8) continue;
+    const id = plain(cells[1]);
+    if (!SE_IDS.includes(id)) continue;
+    const match = /(\d+)\s+(?:executor|planner)\s+runs?/i.exec(plain(cells[4]));
+    if (match) evaluationRuns.set(id, Number(match[1]));
+  }
+  const evidencePath = "docs/SKILL_EVALUATION_EVIDENCE.md";
+  assert.ok(existsSync(join(ROOT, evidencePath)), `${evidencePath} is missing`);
+  const EVIDENCE = documentText(evidencePath);
+  const t056 = parseEvidenceBatch(EVIDENCE, "T-056", SE_IDS);
+  const t058 = parseEvidenceBatch(EVIDENCE, "T-058", T058_IDS);
+  for (const id of SE_IDS) {
+    const latest = T058_IDS.includes(id) ? t058.rows.get(id) : t056.rows.get(id);
+    assert.ok(latest, `${id}: missing evidence row in the latest batch`);
+    assert.equal(latest.outcome, outcomes.get(id), `${id}: evidence outcome does not match SKILL_EVALUATION.md`);
+    const expectedRuns = evaluationRuns.get(id);
+    assert.ok(expectedRuns !== undefined, `${id}: run-log setup must state the fresh run count`);
+    assert.equal(latest.runs, expectedRuns, `${id}: evidence fresh run count does not match SKILL_EVALUATION.md`);
   }
 });

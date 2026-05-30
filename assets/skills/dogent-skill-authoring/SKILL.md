@@ -1,6 +1,6 @@
 ---
 name: dogent-skill-authoring
-description: Designs, drafts and reviews SKILL.md files using public Agent Skills concepts, then simplifies and verifies them with representative prompts. Use when creating or improving a skill.
+description: Designs, drafts and reviews SKILL.md files using public Agent Skills concepts, then simplifies and verifies them with representative prompts. Use when creating or improving a skill, including when the human asks to add a rule to or rewrite a project-owned skill; return a proposed SKILL.md instead of routing to BACKLOG or PLAN.
 ---
 
 ## When to use
@@ -30,6 +30,8 @@ activation description needs review.
    behavior. Rewrite the activation description to be specific and trigger-rich.
 6. When changing a skill materially, use representative behavior scenarios and
    update the project's evaluation scenarios if their expected behavior changes.
+7. Return the proposed `SKILL.md` in the response; do not create a BACKLOG task
+   or PLAN draft and do not write under `.opencode/skills/**`.
 
 ## Checks
 
@@ -37,12 +39,15 @@ activation description needs review.
   purpose plus activation triggers.
 - The body is original, concise and independently understandable.
 - No third-party scripts or evaluation tooling are copied.
+- The response contains the proposed `SKILL.md`; no BACKLOG task, PLAN draft or
+  `.opencode/skills/**` write is produced for a skill-authoring request.
 
 ## Output
 
 The proposed `SKILL.md` content for human review, with a short note on what was
 tested and what remains uncertain. In v1, do not write under
-`.opencode/skills/**`; the human places or edits the approved file.
+`.opencode/skills/**` and do not route the request to `docs/BACKLOG.md` or
+`docs/PLAN.md`; the human places or edits the approved file.
 
 ## Stop conditions
 
