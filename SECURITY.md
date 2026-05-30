@@ -104,6 +104,28 @@ complements permissions, hooks, human approval and OS isolation. It is not an
 immunity claim, and passing evaluation scenarios does not prove complete
 coverage.
 
+## S4b Security Hardening Coverage (Revision 7.8)
+
+The shell-safety and model-authorization guards are implemented in `src/guard/`
+and evidenced by live runs against the pinned OpenCode 2.5.1 runtime. Coverage
+is bounded and best-effort:
+
+- **Shell Command Safety** — hard-deny rules `SHELL_DISK_FORMAT` (`mkfs*` on
+  `/dev/...`) and `SHELL_RAW_DEVICE_WRITE` (`dd ... of=/dev/...`). best-effort
+  shell classification: aliases, wrapper scripts, `sh -c`/`bash -c`,
+  interpreters, redirections, alternate formatting and custom tools may bypass a
+  command-pattern guard. No sandbox is claimed.
+- **Subagent Model Authorization** — rules `SUBAGENT_MODEL_DENIED`,
+  `SUBAGENT_MODEL_UNRESOLVABLE`, `SUBAGENT_MODEL_EXPECTED_UNRESOLVED`.
+  Constrains which provider/model/variant an intercepted delegation may use.
+  Model authorization is not spending control: it does not limit call count,
+  concurrency, tokens or cost.
+- **Coverage boundaries** — MCP/custom tools, direct subprocesses, independent
+  OpenCode processes and direct provider API calls may be outside the hook.
+  `external_directory` is a separate permission action with separate resource
+  semantics. The shell guard sees scanner-produced command resources, not an
+  AST.
+
 ## Disclosure and provenance
 
 Dōgent is Apache-2.0 licensed. Public security documentation must not contain

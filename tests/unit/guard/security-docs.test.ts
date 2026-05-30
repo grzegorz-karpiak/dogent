@@ -472,6 +472,42 @@ function parseEvidenceBatch(
   return { rows: results };
 }
 
+
+
+
+test("SECURITY.md carries the S4b coverage matrix and limitations", () => {
+  const flat = SECURITY.replace(/\s+/g, " ");
+  for (const ruleId of [
+    "SHELL_DISK_FORMAT",
+    "SHELL_RAW_DEVICE_WRITE",
+    "SUBAGENT_MODEL_DENIED",
+    "SUBAGENT_MODEL_UNRESOLVABLE",
+    "SUBAGENT_MODEL_EXPECTED_UNRESOLVED",
+  ]) {
+    assert.ok(flat.includes(ruleId), `SECURITY.md: missing S4b rule ID ${ruleId}`);
+  }
+  for (const phrase of [
+    "Shell Command Safety",
+    "Subagent Model Authorization",
+    "best-effort shell classification",
+    "not spending control",
+  ]) {
+    assert.ok(flat.includes(phrase), `SECURITY.md: missing S4b coverage phrase '${phrase}'`);
+  }
+});
+
+test("SECURITY.md makes no unnegated S4b protection claim", () => {
+  const claims: Array<[RegExp, string]> = [
+    [/\bSHELL_DISK_FORMAT\b.*\bprevents?\s+every\b/i, "SHELL_DISK_FORMAT prevents every"],
+    [/\bSUBAGENT_MODEL_DENIED\b.*\bprevents?\s+every\b/i, "SUBAGENT_MODEL_DENIED prevents every"],
+    [/\bimmune\s+to\s+prompt\s+injection\b/i, "immune to prompt injection"],
+  ];
+  for (const [claim, label] of claims) {
+    assertOnlyNegated(SECURITY, claim, label);
+  }
+});
+
+
 test("SKILL_EVALUATION_EVIDENCE.md records the T-056, T-058 and T-059 results honestly", { skip: DOCS_SKIP }, () => {
   const EVALUATION = documentText("docs/initial/SKILL_EVALUATION.md");
   const outcomes = evaluationOutcomes(EVALUATION);
