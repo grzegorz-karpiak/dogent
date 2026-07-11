@@ -37,6 +37,7 @@ import {
 } from "./plan-common.js";
 
 const COMMAND = "task done";
+export const TASK_DONE_VERIFICATION_ENV = "DOGENT_TASK_DONE_VERIFICATION";
 const TASK_ID = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const GIT_TIMEOUT_MS = 10_000;
 const GIT_MAX_BYTES = 64 * 1024;
@@ -250,6 +251,22 @@ export async function runTaskDone(
   if (!parsed.ok) {
     return { status: "error", data: emptyData(), diagnostics: parsed.diagnostics };
   }
+  if (process.env[TASK_DONE_VERIFICATION_ENV] === context.project.root) {
+    return {
+      status: "blocked",
+      data: emptyData(parsed.value.taskId ?? ""),
+      diagnostics: [
+        planDiagnostic(
+          "TASK_DONE_RECURSION",
+          "workflow",
+          "error",
+          "task done cannot run inside its own verification command.",
+          "Revise the PLAN so the Verification command does not invoke 'dogent task done'.",
+          PLAN_PATH,
+        ),
+      ],
+    };
+  }
 
   const installation = installationFailure(context);
   if (installation !== null) {
@@ -407,6 +424,7 @@ export async function runTaskDone(
     command: verificationCommand,
     cwd: root,
     timeoutMs: install.config.workflow.verificationTimeoutMs,
+    env: { ...process.env, [TASK_DONE_VERIFICATION_ENV]: root },
     ...(options.platform === undefined ? {} : { platform: options.platform }),
     ...(progress === undefined
       ? {}

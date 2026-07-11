@@ -15,6 +15,7 @@ import test from "node:test";
 import { runCli, type CommandRegistration } from "../../src/cli.js";
 import { createInitCommand } from "../../src/commands/init.js";
 import {
+  TASK_DONE_VERIFICATION_ENV,
   createTaskDoneCommand,
   type TaskDoneRuntimeOptions,
   type ShellRunner,
@@ -386,6 +387,36 @@ test("task done closes an in-progress task through a real verification command",
   assert.match(read(root, "docs/BACKLOG.md"), /- \[x\] \[T-010\]/);
   const approvals = JSON.parse(read(root, ".dogent/approvals.json"));
   assert.equal(approvals.approvals["T-010"], undefined);
+});
+
+test("task done marks the verification environment to refuse recursive invocation", async () => {
+  const root = await taskDoneProject("task-done-recursion-env-");
+  let observed: string | undefined;
+  const outcome = await runTaskDone(root, ["--yes", "--json"], {
+    shell: fakeShell((options) => {
+      observed = options.env?.[TASK_DONE_VERIFICATION_ENV];
+      return {};
+    }),
+  });
+  assert.equal(outcome.exitCode, 0, JSON.stringify(outcome.response));
+  assert.equal(observed, root);
+});
+
+test("task done refuses to run inside its own verification command", async () => {
+  const root = await taskDoneProject("task-done-recursion-");
+  const before = tree(root);
+  const previous = process.env[TASK_DONE_VERIFICATION_ENV];
+  process.env[TASK_DONE_VERIFICATION_ENV] = root;
+  let outcome: CliOutcome;
+  try {
+    outcome = await runTaskDone(root, ["--yes", "--json"]);
+  } finally {
+    if (previous === undefined) delete process.env[TASK_DONE_VERIFICATION_ENV];
+    else process.env[TASK_DONE_VERIFICATION_ENV] = previous;
+  }
+  assert.equal(outcome.exitCode, 1, JSON.stringify(outcome.response));
+  assert.ok(diagnosticCodes(outcome.response).includes("TASK_DONE_RECURSION"));
+  assert.deepEqual(tree(root), before);
 });
 
 test("task done requires --yes or an interactive confirmation", async () => {
