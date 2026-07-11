@@ -1,4 +1,4 @@
-import type { Diagnostic } from "../diagnostics.js";
+import type { Diagnostic, DiagnosticCategory } from "../diagnostics.js";
 import { sortDiagnostics } from "../diagnostics.js";
 import { normalizeProjectPath } from "../paths.js";
 import { parseYamlFrontmatter } from "../yaml-frontmatter.js";
@@ -87,8 +87,9 @@ function skillPath(id: string): string {
   return `.opencode/skills/${id}/SKILL.md`;
 }
 
-function diagnostic(
-  code: ProjectSkillsDiagnosticCode,
+function skillDiagnostic(
+  code: string,
+  category: DiagnosticCategory,
   message: string,
   remediation: string,
   path: string | null,
@@ -96,13 +97,23 @@ function diagnostic(
 ): Diagnostic {
   return {
     code,
-    category: "project-skills",
+    category,
     severity: "error",
     message,
     remediation,
     path,
     line,
   };
+}
+
+function diagnostic(
+  code: ProjectSkillsDiagnosticCode,
+  message: string,
+  remediation: string,
+  path: string | null,
+  line: number | null = null,
+): Diagnostic {
+  return skillDiagnostic(code, "project-skills", message, remediation, path, line);
 }
 
 export function isValidProjectSkillId(id: string): boolean {
@@ -205,22 +216,38 @@ function normalizeSupportingFile(
   return typeof file === "string" ? { path: file } : file;
 }
 
-function validateSupportingFiles(
-  id: string,
-  files: readonly (string | ProjectSkillSupportingFile)[] | undefined,
-): { files: string[]; diagnostics: Diagnostic[] } {
+export interface SkillSupportingFilesOptions {
+  /** Canonical root-relative skill directory used in diagnostic paths. */
+  directory: string;
+  files?: readonly (string | ProjectSkillSupportingFile)[];
+  /** Diagnostic code for escaping or invalid supporting-file paths. */
+  escapeCode: string;
+  category: DiagnosticCategory;
+  /** Human-readable root name used in messages, e.g. `project root`. */
+  rootLabel: string;
+}
+
+export interface SkillSupportingFilesResult {
+  files: string[];
+  diagnostics: Diagnostic[];
+}
+
+export function validateSkillSupportingFiles(
+  options: SkillSupportingFilesOptions,
+): SkillSupportingFilesResult {
   const paths: string[] = [];
   const diagnostics: Diagnostic[] = [];
+  const { directory, files, escapeCode, category, rootLabel } = options;
   if (files === undefined) return { files: paths, diagnostics };
 
-  const directory = `.opencode/skills/${id}`;
   for (const raw of files) {
     const file = normalizeSupportingFile(raw);
     const normalized = normalizeProjectPath(file.path);
     if (!normalized.ok) {
       diagnostics.push(
-        diagnostic(
-          "PROJECT_SKILL_PATH_ESCAPE",
+        skillDiagnostic(
+          escapeCode,
+          category,
           `supporting file path '${file.path}' escapes the skill directory`,
           "Keep supporting files inside the skill directory using relative paths without '..'.",
           `${directory}/${file.path}`,
@@ -229,10 +256,11 @@ function validateSupportingFiles(
       continue;
     }
     const fullPath = `${directory}/${normalized.path}`;
-    if (fullPath === directory) {
+    if (normalized.path === "." || fullPath === directory) {
       diagnostics.push(
-        diagnostic(
-          "PROJECT_SKILL_PATH_ESCAPE",
+        skillDiagnostic(
+          escapeCode,
+          category,
           `supporting file path '${file.path}' must name a file below the skill directory`,
           "Reference a file inside the skill directory, for example 'references/notes.md'.",
           `${directory}/${normalized.path}`,
@@ -242,10 +270,11 @@ function validateSupportingFiles(
     }
     if (escapesProjectRoot(file.resolvedPath)) {
       diagnostics.push(
-        diagnostic(
-          "PROJECT_SKILL_PATH_ESCAPE",
-          `supporting file '${file.path}' resolves outside the project root`,
-          "Replace the symlink or path with one that stays inside the project root.",
+        skillDiagnostic(
+          escapeCode,
+          category,
+          `supporting file '${file.path}' resolves outside the ${rootLabel}`,
+          `Replace the symlink or path with one that stays inside the ${rootLabel}.`,
           fullPath,
         ),
       );
@@ -254,6 +283,100 @@ function validateSupportingFiles(
     paths.push(normalized.path);
   }
   return { files: paths, diagnostics };
+}
+
+function validateSupportingFiles(
+  id: string,
+  files: readonly (string | ProjectSkillSupportingFile)[] | undefined,
+): SkillSupportingFilesResult {
+  return validateSkillSupportingFiles({
+    directory: `.opencode/skills/${id}`,
+    files,
+    escapeCode: "PROJECT_SKILL_PATH_ESCAPE",
+    category: "project-skills",
+    rootLabel: "project root",
+  });
+}
+
+export interface SkillDocumentValidationOptions {
+  content: string;
+  expectedName: string;
+  path: string;
+  category: DiagnosticCategory;
+  frontmatterInvalidCode: string;
+  nameMismatchCode: string;
+  /** Phrase inserted in the mismatch message, e.g. `path-derived skill ID`. */
+  nameSourceLabel: string;
+}
+
+export interface ValidatedSkillDocument {
+  name: string;
+  description: string;
+  frontmatter: Record<string, unknown>;
+}
+
+export interface SkillDocumentValidationResult {
+  document: ValidatedSkillDocument | null;
+  diagnostics: Diagnostic[];
+}
+
+export function validateSkillDocument(
+  options: SkillDocumentValidationOptions,
+): SkillDocumentValidationResult {
+  const diagnostics: Diagnostic[] = [];
+  const slice = extractFrontmatter(options.content);
+  if (slice === null) {
+    diagnostics.push(
+      skillDiagnostic(
+        options.frontmatterInvalidCode,
+        options.category,
+        "SKILL.md must start with a YAML frontmatter block delimited by '---' lines.",
+        "Start the file with '---' at byte zero and close the frontmatter with '---'.",
+        options.path,
+      ),
+    );
+    return { document: null, diagnostics: sortDiagnostics(diagnostics) };
+  }
+
+  const yaml = parseYamlFrontmatter(slice.yaml, {
+    path: options.path,
+    category: options.category,
+    requiredStringFields: ["name", "description"],
+  });
+  if (!yaml.ok) {
+    return {
+      document: null,
+      diagnostics: sortDiagnostics(shiftLines(yaml.diagnostics, 1)),
+    };
+  }
+
+  const name = yaml.value.name;
+  const description = yaml.value.description;
+  if (typeof name !== "string" || name !== options.expectedName) {
+    diagnostics.push(
+      skillDiagnostic(
+        options.nameMismatchCode,
+        options.category,
+        `frontmatter name must equal the ${options.nameSourceLabel} '${options.expectedName}'.`,
+        `Set frontmatter 'name' to '${options.expectedName}'.`,
+        options.path,
+        findKeyLine(slice.lines, "name"),
+      ),
+    );
+  }
+
+  if (diagnostics.length > 0 || typeof name !== "string" || typeof description !== "string") {
+    return { document: null, diagnostics: sortDiagnostics(diagnostics) };
+  }
+
+  return {
+    document: {
+      name,
+      description,
+      frontmatter: Object.assign(Object.create(null), yaml.value) as Record<string, unknown>,
+    },
+    diagnostics: [],
+  };
 }
 
 export function parseProjectSkill(
@@ -289,54 +412,29 @@ export function parseProjectSkill(
   const supporting = validateSupportingFiles(input.id, input.supportingFiles);
   diagnostics.push(...supporting.diagnostics);
 
-  const slice = extractFrontmatter(input.content);
-  if (slice === null) {
-    diagnostics.push(
-      diagnostic(
-        "PROJECT_SKILL_FRONTMATTER_INVALID",
-        "SKILL.md must start with a YAML frontmatter block delimited by '---' lines.",
-        "Start the file with '---' at byte zero and close the frontmatter with '---'.",
-        path,
-      ),
-    );
-    return { skill: null, diagnostics: sortDiagnostics(diagnostics) };
-  }
-
-  const yaml = parseYamlFrontmatter(slice.yaml, {
+  const documentResult = validateSkillDocument({
+    content: input.content,
+    expectedName: input.id,
     path,
     category: "project-skills",
-    requiredStringFields: ["name", "description"],
+    frontmatterInvalidCode: "PROJECT_SKILL_FRONTMATTER_INVALID",
+    nameMismatchCode: "PROJECT_SKILL_NAME_MISMATCH",
+    nameSourceLabel: "path-derived skill ID",
   });
-  if (!yaml.ok) {
-    diagnostics.push(...shiftLines(yaml.diagnostics, 1));
+  diagnostics.push(...documentResult.diagnostics);
+
+  if (diagnostics.length > 0 || documentResult.document === null) {
     return { skill: null, diagnostics: sortDiagnostics(diagnostics) };
   }
 
-  const name = yaml.value.name;
-  const description = yaml.value.description;
-  if (typeof name !== "string" || name !== input.id) {
-    diagnostics.push(
-      diagnostic(
-        "PROJECT_SKILL_NAME_MISMATCH",
-        `frontmatter name must equal the path-derived skill ID '${input.id}'.`,
-        `Set frontmatter 'name' to '${input.id}'.`,
-        path,
-        findKeyLine(slice.lines, "name"),
-      ),
-    );
-  }
-
-  if (diagnostics.length > 0 || typeof name !== "string" || typeof description !== "string") {
-    return { skill: null, diagnostics: sortDiagnostics(diagnostics) };
-  }
-
+  const document = documentResult.document;
   return {
     skill: {
       id: input.id,
       path,
-      name,
-      description,
-      frontmatter: Object.assign(Object.create(null), yaml.value),
+      name: document.name,
+      description: document.description,
+      frontmatter: document.frontmatter,
       source: input.content,
       supportingFiles: supporting.files,
     },
