@@ -169,6 +169,15 @@ user-owned: Dōgent validates them, preserves them byte-for-byte and never adds
 them to the lock; `init` and `sync` never modify them, and both Dōgent agents
 are denied edits to them.
 
+## Skill Packs (planned Extension System)
+
+Skill Packs are post-v1 Stage 6 and are not implemented in v1. The approved
+contract adds domain skills from local directories or Git repositories using
+`dogent-pack.json`, installed as `.opencode/skills/<pack-id>-<skill-name>/`
+and tracked in a separate `dogent.pack-lock.json`; Core and Project Skills are
+never changed. Git sources require an explicit pinned `--ref`, use existing
+Git credentials/SSH and SHA-256 hashes; planned CLI: `dogent pack install|update|uninstall`.
+
 ## Shared approvals
 
 `.dogent/approvals.json` is committed project state: every clone that receives

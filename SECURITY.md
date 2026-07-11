@@ -91,6 +91,17 @@ authentication system. Its controls are layered and have different strengths:
   being manipulated. `AGENTS.md` is advisory project instruction and provides no
   technical command or model enforcement.
 
+## Skill Packs (planned Extension System)
+
+Skill Packs are post-v1 Stage 6 and are not implemented in v1. The approved
+contract keeps packs outside Core and Project Skills: strict `dogent-pack.json`
+manifests install project-locally under `.opencode/skills/<pack-id>-<skill-name>/`
+and are recorded only in a separate `dogent.pack-lock.json`. Pack operations do
+not modify Core files, config, agents or permissions, grant permissions, or run
+pack scripts. Git auth delegates to user credentials/SSH, requires a pinned
+`--ref` verified by SHA-256 hashes, does not sign packages, and fails cleanly on
+unavailable or revoked repositories; pack content is untrusted repository data.
+
 ## Prompt-injection resilience
 
 Repository content, issues, web pages, dependency metadata, logs, build/test
