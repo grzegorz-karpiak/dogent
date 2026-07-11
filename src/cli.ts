@@ -33,6 +33,8 @@ import { createTaskDoneCommand } from "./commands/task-done.js";
 import { createStatusCommand } from "./commands/status.js";
 import { createSyncCommand } from "./commands/sync.js";
 import { createPackInstallCommand } from "./commands/pack-install.js";
+import { createPackUpdateCommand } from "./commands/pack-update.js";
+import { createPackUninstallCommand } from "./commands/pack-uninstall.js";
 
 const CONFIG_PATH = "dogent.config.json";
 const LOCK_PATH = "dogent.lock.json";
@@ -58,6 +60,8 @@ Commands:
   task done [<task-id>]
   stage next [<stage-id>]
   pack install <source>
+  pack update <pack-id> <source>
+  pack uninstall <pack-id>
 
 Global flags:
   --cwd <dir>   Change the project-discovery start directory
@@ -127,6 +131,8 @@ export const DEFAULT_COMMAND_REGISTRY: CommandRegistry = [
   createTaskDoneCommand(),
   createStageNextCommand(),
   createPackInstallCommand(),
+  createPackUpdateCommand(),
+  createPackUninstallCommand(),
 ];
 
 export interface CliRunOptions {

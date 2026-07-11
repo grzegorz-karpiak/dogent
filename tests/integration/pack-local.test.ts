@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { runCli } from "../../src/cli.js";
 import { createPackInstallCommand } from "../../src/commands/pack-install.js";
+import { createPackUpdateCommand } from "../../src/commands/pack-update.js";
+import { createPackUninstallCommand } from "../../src/commands/pack-uninstall.js";
 import { createCheckCommand } from "../../src/commands/check.js";
 import { parseManagedBlock } from "../../src/core/parsers/managed-block.js";
 import { canonicalTextHash } from "../../src/io/manifest.js";
@@ -110,6 +112,24 @@ async function runInstall(projectRoot: string, source: string, extraArgs: string
   return runCli(["pack", "install", source, "--yes", "--json", ...extraArgs], {
     cwd: projectRoot,
     registry: [createPackInstallCommand()],
+    stdout: () => {},
+    stderr: () => {},
+  });
+}
+
+async function runUpdate(projectRoot: string, packId: string, source: string, extraArgs: string[] = []) {
+  return runCli(["pack", "update", packId, source, "--yes", "--json", ...extraArgs], {
+    cwd: projectRoot,
+    registry: [createPackUpdateCommand()],
+    stdout: () => {},
+    stderr: () => {},
+  });
+}
+
+async function runUninstall(projectRoot: string, packId: string, extraArgs: string[] = []) {
+  return runCli(["pack", "uninstall", packId, "--yes", "--json", ...extraArgs], {
+    cwd: projectRoot,
+    registry: [createPackUninstallCommand()],
     stdout: () => {},
     stderr: () => {},
   });
@@ -226,5 +246,77 @@ test("pack install requires --yes in json/non-interactive mode and returns usage
     assert.equal(result.response.status, "error");
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("pack update replaces owned files atomically and preserves previous install on invalid update", async () => {
+  const root = tempDir("dogent-pack-update-");
+  const sourceRoot = tempDir("dogent-pack-update-src-");
+  try {
+    writeInstalledProject(root);
+    const source = makeLocalPack(sourceRoot);
+    const install = await runInstall(root, source);
+    assert.equal(install.exitCode, 0, JSON.stringify(install.response));
+
+    // change source: remove old file and add new files
+    rmSync(join(source, "skills/api-design/references/api.md"));
+    write(join(source, "skills/api-design/references/extra.md"), "extra\n");
+    write(join(source, "skills/api-design/references/api-v2.md"), "API notes v2.\n");
+    const update = await runUpdate(root, "backend", source);
+    assert.equal(update.exitCode, 0, JSON.stringify(update.response));
+    assert.equal(update.response.status, "ok");
+    assert.equal(existsSync(join(root, ".opencode/skills/backend-api-design/references/api.md")), false);
+    assert.equal(readFileSync(join(root, ".opencode/skills/backend-api-design/references/api-v2.md"), "utf8"), "API notes v2.\n");
+    assert.equal(readFileSync(join(root, ".opencode/skills/backend-api-design/references/extra.md"), "utf8"), "extra\n");
+
+    const lock = JSON.parse(readFileSync(join(root, "dogent.pack-lock.json"), "utf8")) as { packs: Array<{ id: string; contentSha256: string; skills: Array<{ files: Array<{ path: string }> }> }> };
+    assert.equal(lock.packs[0]?.id, "backend");
+    assert.ok(lock.packs[0]?.skills[0]?.files.some((f) => f.path.endsWith("references/extra.md")));
+
+    // invalid update: manifest id mismatch should fail and keep previous install
+    const badSource = makeLocalPack(join(sourceRoot, "bad"));
+    write(join(badSource, "dogent-pack.json"), JSON.stringify({ manifestVersion: 1, id: "other", version: "0.1.0", skills: [{ name: "api-design", path: "skills/api-design/SKILL.md" }] }, null, 2) + "\n");
+    const bad = await runUpdate(root, "backend", badSource);
+    assert.notEqual(bad.exitCode, 0);
+    assert.equal(existsSync(join(root, ".opencode/skills/backend-api-design/references/api.md")), false);
+    assert.equal(readFileSync(join(root, ".opencode/skills/backend-api-design/references/api-v2.md"), "utf8"), "API notes v2.\n");
+    const lockAfter = JSON.parse(readFileSync(join(root, "dogent.pack-lock.json"), "utf8")) as { packs: Array<{ id: string }> };
+    assert.deepEqual(lockAfter.packs.map((p) => p.id), ["backend"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(sourceRoot, { recursive: true, force: true });
+  }
+});
+
+test("pack uninstall removes only owned files and preserves unrelated project skills", async () => {
+  const root = tempDir("dogent-pack-uninstall-");
+  const sourceRoot = tempDir("dogent-pack-uninstall-src-");
+  try {
+    writeInstalledProject(root);
+    write(join(root, ".opencode/skills/my-local/SKILL.md"), "---\nname: my-local\ndescription: local\n---\n\n## When to use\nx\n");
+    const source = makeLocalPack(sourceRoot);
+    const install = await runInstall(root, source);
+    assert.equal(install.exitCode, 0, JSON.stringify(install.response));
+
+    const uninstall = await runUninstall(root, "backend");
+    assert.equal(uninstall.exitCode, 0, JSON.stringify(uninstall.response));
+    assert.equal(uninstall.response.status, "ok");
+    assert.equal(existsSync(join(root, ".opencode/skills/backend-api-design/SKILL.md")), false);
+    assert.equal(existsSync(join(root, ".opencode/skills/backend-api-design/references/api.md")), false);
+    assert.equal(readFileSync(join(root, ".opencode/skills/my-local/SKILL.md"), "utf8"), "---\nname: my-local\ndescription: local\n---\n\n## When to use\nx\n");
+
+    const lock = JSON.parse(readFileSync(join(root, "dogent.pack-lock.json"), "utf8")) as { packs: unknown[] };
+    assert.deepEqual(lock.packs, []);
+
+    const check = await runCli(["check", "--json"], {
+      cwd: root,
+      registry: [createCheckCommand({ packageVersion: "0.0.0" })],
+      stdout: () => {},
+      stderr: () => {},
+    });
+    assert.equal(check.exitCode, 0, JSON.stringify(check.response.diagnostics));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(sourceRoot, { recursive: true, force: true });
   }
 });

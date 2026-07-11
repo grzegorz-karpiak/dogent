@@ -3,6 +3,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmdirSync,
   type Stats,
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -243,6 +244,7 @@ export function planLocalPackInstall(
   coreLock: Lockfile | null,
   projectSkills: ProjectSkillsSnapshot | undefined,
   existingPackLock: PackLock | null,
+  options: { replacePackId?: string; ignoreProjectSkillIds?: readonly string[] } = {},
 ): { ok: true; value: PlannedPackInstall } | { ok: false; diagnostics: Diagnostic[] } {
   if (sourceDirInput.trim().length === 0) {
     return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Pack source path is required.", "Pass a local directory path to 'dogent pack install <source>'.")] };
@@ -273,8 +275,12 @@ export function planLocalPackInstall(
   }
   const manifest = manifestParsed.manifest;
 
+  const replacePackId = options.replacePackId;
   const existing = existingPackLock ?? { lockfileVersion: PACK_LOCKFILE_VERSION, packs: [] as readonly PackRecord[] };
-  if (existing.packs.some((pack) => pack.id === manifest.id)) {
+  if (replacePackId !== undefined && manifest.id !== replacePackId) {
+    return { ok: false, diagnostics: [diag("PACK_ID_MISMATCH", `Source pack id '${manifest.id}' does not match requested pack '${replacePackId}'.`, "Use a source directory for the installed pack id.", SKILL_PACK_MANIFEST_FILE)] };
+  }
+  if (existing.packs.some((pack) => pack.id === manifest.id) && manifest.id !== replacePackId) {
     return { ok: false, diagnostics: [diag("PACK_ALREADY_INSTALLED", `Pack '${manifest.id}' is already installed.`, "Use 'dogent pack update' to update an installed pack, or uninstall it first.", PACK_LOCK_FILE)] };
   }
 
@@ -381,9 +387,10 @@ export function planLocalPackInstall(
   };
 
   // validate lock shape by round-tripping through parser
+  const basePacks = existing.packs.filter((pack) => pack.id !== replacePackId);
   const nextLock: PackLock = {
     lockfileVersion: PACK_LOCKFILE_VERSION,
-    packs: [...existing.packs, packRecord].sort((a, b) => compareStrings(a.id, b.id)),
+    packs: [...basePacks, packRecord].sort((a, b) => compareStrings(a.id, b.id)),
   };
   const serialized = `${JSON.stringify(nextLock, null, 2)}\n`;
   const parsedNext = parsePackLock(serialized, { path: PACK_LOCK_FILE });
@@ -406,25 +413,26 @@ export function planLocalPackInstall(
 
   // refuse if existing lock differs from what caller passed? caller passes parsed existing.
   const effectiveExisting = currentLock ?? { lockfileVersion: PACK_LOCKFILE_VERSION, packs: [] as readonly PackRecord[] };
-  if (effectiveExisting.packs.some((pack) => pack.id === manifest.id)) {
+  if (effectiveExisting.packs.some((pack) => pack.id === manifest.id) && manifest.id !== replacePackId) {
     return { ok: false, diagnostics: [diag("PACK_ALREADY_INSTALLED", `Pack '${manifest.id}' is already installed.`, "Use 'dogent pack update' to update an installed pack, or uninstall it first.", PACK_LOCK_FILE)] };
   }
 
   // Preflight filesystem collisions for target paths.
+  const ownedByReplace = new Set<string>();
+  if (replacePackId !== undefined) {
+    for (const pack of effectiveExisting.packs) {
+      if (pack.id !== replacePackId) continue;
+      for (const skill of pack.skills) for (const file of skill.files) ownedByReplace.add(file.path);
+    }
+  }
   for (const target of targets) {
     const resolved = resolveContainedPath(projectRootReal, target.path, { forWrite: true });
     if (!resolved.ok) {
-      // missing is fine (parent missing is fine); but existing non-regular/symlink escape is not.
-      const code = resolved.diagnostics[0]?.code;
-      if (code === "FS_NOT_FOUND" || code === undefined) {
-        // check actual existence
-      }
-      // resolveContainedPath returns ok for missing components; if not ok it's a real problem.
       return { ok: false, diagnostics: resolved.diagnostics };
     }
     try {
       lstatSync(resolved.value);
-      // existing file/dir/symlink is collision
+      if (ownedByReplace.has(target.path)) continue; // will be replaced atomically
       return { ok: false, diagnostics: [diag("PACK_INSTALL_PATH_CONFLICT", `Install target '${target.path}' already exists.`, "Remove the conflicting path or uninstall the owning pack before installing.", target.path)] };
     } catch (error) {
       const code = (error as { code?: unknown }).code;
@@ -460,10 +468,14 @@ export function planLocalPackInstall(
   }
 
   // Validate ownership/collisions against core lock and project skills.
+  const ignoreIds = new Set(options.ignoreProjectSkillIds ?? []);
+  const filteredProjectSkills = projectSkills === undefined || ignoreIds.size === 0
+    ? projectSkills
+    : { entries: projectSkills.entries.filter((e) => !ignoreIds.has(e.name)) };
   const stateValidation = validatePackState({
     lock: parsedNext.lock,
     coreLock,
-    projectSkills,
+    projectSkills: filteredProjectSkills,
   });
   if (stateValidation.diagnostics.length > 0) {
     return { ok: false, diagnostics: sortDiagnostics(stateValidation.diagnostics) };
@@ -471,6 +483,7 @@ export function planLocalPackInstall(
 
   // Also ensure no existing project skill dir names conflict with installed IDs.
   for (const skill of parsedNext.lock.packs.flatMap((p) => p.skills)) {
+    if (ignoreIds.has(skill.id)) continue;
     const projectEntry = projectSkills?.entries.find((entry) => entry.name === skill.id);
     if (projectEntry) {
       // if it wasn't owned by existing pack lock it's a collision
@@ -516,4 +529,204 @@ export function readExistingPackLock(
   const parsed = parsePackLock(read.value, { path: PACK_LOCK_FILE });
   if (parsed.lock === null) return { ok: false, diagnostics: parsed.diagnostics };
   return { ok: true, lock: parsed.lock };
+}
+
+export interface PlannedPackMutation {
+  packId: string;
+  targets: TransactionTarget[];
+  lockFile: PackLock;
+  removedFiles: string[];
+  removedSkillPaths: string[];
+  installedSkills: string[];
+}
+
+function lockWithoutPack(lock: PackLock, packId: string): PackLock {
+  return {
+    lockfileVersion: PACK_LOCKFILE_VERSION,
+    packs: lock.packs.filter((pack) => pack.id !== packId),
+  };
+}
+
+function getPack(lock: PackLock | null, packId: string): PackRecord | null {
+  return lock?.packs.find((pack) => pack.id === packId) ?? null;
+}
+
+export function planLocalPackUpdate(
+  projectRootReal: string,
+  packId: string,
+  sourceDirInput: string,
+  coreLock: Lockfile | null,
+  projectSkills: ProjectSkillsSnapshot | undefined,
+  existingPackLock: PackLock | null,
+): { ok: true; value: PlannedPackMutation } | { ok: false; diagnostics: Diagnostic[] } {
+  const existing = existingPackLock ?? { lockfileVersion: PACK_LOCKFILE_VERSION, packs: [] as readonly PackRecord[] };
+  const current = getPack(existing, packId);
+  if (current === null) {
+    return { ok: false, diagnostics: [diag("PACK_NOT_INSTALLED", `Pack '${packId}' is not installed.`, "Install the pack first or choose an installed pack id.", PACK_LOCK_FILE)] };
+  }
+  if (sourceDirInput.trim().length === 0) {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Pack source path is required for local update.", "Pass a local directory path to 'dogent pack update <pack-id> <source>'.")] };
+  }
+
+  // Build candidate from source using same logic as install but targeting existing id.
+  const plannedInstall = planLocalPackInstall(
+    projectRootReal,
+    sourceDirInput,
+    coreLock,
+    projectSkills,
+    existing,
+    { replacePackId: packId, ignoreProjectSkillIds: current.skills.map((s) => s.id) },
+  );
+  if (!plannedInstall.ok) return plannedInstall;
+  const nextPack = plannedInstall.value.pack;
+  if (nextPack.id !== packId) {
+    return { ok: false, diagnostics: [diag("PACK_ID_MISMATCH", `Source pack id '${nextPack.id}' does not match requested pack '${packId}'.`, "Use a source directory for the installed pack id.", SKILL_PACK_MANIFEST_FILE)] };
+  }
+
+  // Pinned/local revision checks: for local source, require manifest/content hash change awareness by refusing identical no-op? No-op is safe.
+  const oldFiles = new Map<string, string>();
+  for (const skill of current.skills) for (const file of skill.files) oldFiles.set(file.path, file.sha256);
+  const newFiles = new Map<string, string>();
+  for (const skill of nextPack.skills) for (const file of skill.files) newFiles.set(file.path, file.sha256);
+
+  const removedFiles = [...oldFiles.keys()].filter((path) => !newFiles.has(path)).sort(compareStrings);
+  const changedOrAddedTargets = plannedInstall.value.targets.filter((t) => t.path !== PACK_LOCK_FILE);
+
+  // Ensure removed files are currently owned/known and safe to delete.
+  for (const path of removedFiles) {
+    const resolved = resolveContainedPath(projectRootReal, path, { forWrite: true });
+    if (!resolved.ok) return { ok: false, diagnostics: resolved.diagnostics };
+    // if missing, allow delete target? transaction delete requires existing in our stageTransaction; handle below.
+  }
+
+  // Build next lock (replace existing pack)
+  const nextLock: PackLock = {
+    lockfileVersion: PACK_LOCKFILE_VERSION,
+    packs: [...existing.packs.filter((p) => p.id !== packId), nextPack].sort((a, b) => compareStrings(a.id, b.id)),
+  };
+  const serialized = `${JSON.stringify(nextLock, null, 2)}\n`;
+  const parsedNext = parsePackLock(serialized, { path: PACK_LOCK_FILE });
+  if (parsedNext.lock === null) return { ok: false, diagnostics: parsedNext.diagnostics };
+
+  // Collision validation is handled by planLocalPackInstall with replacePackId/ignoreProjectSkillIds.
+
+  // Preserve unrelated project skills: refuse if any path to remove is not owned by this pack (it is by construction).
+  const targets: TransactionTarget[] = [];
+  // add/update files
+  for (const target of changedOrAddedTargets) targets.push(target);
+  // delete removed files only if they exist; stageTransaction rejects deleting missing file, so check
+  for (const path of removedFiles) {
+    const resolved = resolveContainedPath(projectRootReal, path, { forWrite: true });
+    if (!resolved.ok) return { ok: false, diagnostics: resolved.diagnostics };
+    try {
+      const info = lstatSync(resolved.value);
+      if (info.isSymbolicLink() || !info.isFile()) {
+        return { ok: false, diagnostics: [diag("PACK_OWNED_PATH_NOT_REGULAR", `Pack-owned path '${path}' is not a regular file and cannot be safely removed.`, "Restore the pack-owned file or remove the conflicting entry manually, then retry.", path)] };
+      }
+      targets.push({ path, content: null });
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code === "ENOENT") {
+        // already absent; acceptable if lock says owned
+        continue;
+      }
+      return { ok: false, diagnostics: [diag("PACK_OWNED_PATH_READ_ERROR", `Pack-owned path '${path}' cannot be inspected.`, "Check filesystem permissions and retry.", path)] };
+    }
+  }
+  targets.push({ path: PACK_LOCK_FILE, content: serialized });
+
+  return {
+    ok: true,
+    value: {
+      packId,
+      targets,
+      lockFile: parsedNext.lock,
+      removedFiles,
+      removedSkillPaths: current.skills.map((s) => s.path),
+      installedSkills: nextPack.skills.map((s) => s.id),
+    },
+  };
+}
+
+export function planLocalPackUninstall(
+  projectRootReal: string,
+  packId: string,
+  existingPackLock: PackLock | null,
+): { ok: true; value: PlannedPackMutation } | { ok: false; diagnostics: Diagnostic[] } {
+  const existing = existingPackLock ?? { lockfileVersion: PACK_LOCKFILE_VERSION, packs: [] as readonly PackRecord[] };
+  const current = getPack(existing, packId);
+  if (current === null) {
+    return { ok: false, diagnostics: [diag("PACK_NOT_INSTALLED", `Pack '${packId}' is not installed.`, "Choose an installed pack id.", PACK_LOCK_FILE)] };
+  }
+
+  const targets: TransactionTarget[] = [];
+  const removedFiles: string[] = [];
+  for (const skill of current.skills) {
+    for (const file of skill.files) {
+      const resolved = resolveContainedPath(projectRootReal, file.path, { forWrite: true });
+      if (!resolved.ok) return { ok: false, diagnostics: resolved.diagnostics };
+      try {
+        const info = lstatSync(resolved.value);
+        if (info.isSymbolicLink() || !info.isFile()) {
+          return { ok: false, diagnostics: [diag("PACK_OWNED_PATH_NOT_REGULAR", `Pack-owned path '${file.path}' is not a regular file and cannot be safely removed.`, "Restore the pack-owned file or remove the conflicting entry manually, then retry.", file.path)] };
+        }
+        targets.push({ path: file.path, content: null });
+        removedFiles.push(file.path);
+      } catch (error) {
+        const code = (error as { code?: unknown }).code;
+        if (code === "ENOENT") {
+          // missing is fine; lock cleanup still proceeds
+          continue;
+        }
+        return { ok: false, diagnostics: [diag("PACK_OWNED_PATH_READ_ERROR", `Pack-owned path '${file.path}' cannot be inspected.`, "Check filesystem permissions and retry.", file.path)] };
+      }
+    }
+  }
+
+  const nextLock = lockWithoutPack(existing, packId);
+  const serialized = `${JSON.stringify(nextLock, null, 2)}\n`;
+  const parsedNext = parsePackLock(serialized, { path: PACK_LOCK_FILE });
+  if (parsedNext.lock === null) return { ok: false, diagnostics: parsedNext.diagnostics };
+  targets.push({ path: PACK_LOCK_FILE, content: serialized });
+
+  return {
+    ok: true,
+    value: {
+      packId,
+      targets,
+      lockFile: parsedNext.lock,
+      removedFiles: removedFiles.sort(compareStrings),
+      removedSkillPaths: current.skills.map((s) => s.path),
+      installedSkills: current.skills.map((s) => s.id),
+    },
+  };
+}
+
+export function cleanupEmptyPackDirs(projectRootReal: string, removedFiles: readonly string[], skillPaths: readonly string[]): void {
+  const dirs = new Set<string>();
+  for (const file of removedFiles) {
+    let current = file;
+    while (true) {
+      const slash = current.lastIndexOf("/");
+      if (slash <= 0) break;
+      current = current.slice(0, slash);
+      // only within any known skill path
+      if (skillPaths.some((skillPath) => current === skillPath || current.startsWith(`${skillPath}/`))) {
+        dirs.add(current);
+      }
+    }
+  }
+  for (const skillPath of skillPaths) dirs.add(skillPath);
+  const sorted = [...dirs].sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  for (const dir of sorted) {
+    const resolved = resolveContainedPath(projectRootReal, dir, { forWrite: true });
+    if (!resolved.ok) continue;
+    try {
+      const info = lstatSync(resolved.value);
+      if (!info.isDirectory() || info.isSymbolicLink()) continue;
+      rmdirSync(resolved.value);
+    } catch {
+      // ignore non-empty or missing
+    }
+  }
 }
