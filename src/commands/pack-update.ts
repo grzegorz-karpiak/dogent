@@ -7,7 +7,8 @@ import { loadProjectSnapshot } from "../io/project-snapshot.js";
 import { readFileSafe } from "../io/fs-safe.js";
 import { parseLock } from "../core/parsers/lock.js";
 import { applyTransaction, stageTransaction } from "../io/transaction.js";
-import { planLocalPackUpdate, readExistingPackLock, cleanupEmptyPackDirs } from "../io/pack-manager.js";
+import { planLocalPackUpdate, planGitPackUpdate, readExistingPackLock, cleanupEmptyPackDirs } from "../io/pack-manager.js";
+import { resolveGitPackSource } from "../io/pack-git.js";
 import { PACK_LOCK_FILE } from "../core/parsers/pack-lock.js";
 import { createInterface } from "node:readline/promises";
 
@@ -72,7 +73,7 @@ export async function runPackUpdate(context: CommandContext): Promise<CommandHan
   if (!parsed.ok) return { status: "error", data: emptyData(), diagnostics: parsed.diagnostics };
   const { packId, source, ref, yes } = parsed.value;
   const data = emptyData(packId, source);
-  if (ref !== null) return { status: "blocked", data, diagnostics: [diag("PACK_GIT_UNSUPPORTED", "usage", "error", "Git pack sources are not supported yet; --ref cannot be used by this version.", "Update from a local directory for now.", null)] };
+  // --ref means Git source mode (T-081).
   if (context.project.install === null) return { status: "blocked", data, diagnostics: context.project.diagnostics.length > 0 ? context.project.diagnostics : [diag("INSTALLATION_INVALID", "installation", "error", "No valid Dōgent installation was found.", "Run 'dogent init' in a project first.", null)] };
 
   const root = context.project.root;
@@ -90,19 +91,29 @@ export async function runPackUpdate(context: CommandContext): Promise<CommandHan
   const existingPackLock = readExistingPackLock(root);
   if (!existingPackLock.ok) return fail("blocked", existingPackLock.diagnostics);
 
-  const planned = planLocalPackUpdate(root, packId, source, parsedCoreLock.lock, snapshot.projectSkills, existingPackLock.lock);
-  if (!planned.ok) return fail("blocked", planned.diagnostics);
+  let planned;
+  let cleanupGit: (() => void) | null = null;
+  if (ref !== null) {
+    const resolved = resolveGitPackSource({ locator: source, ref });
+    if (!resolved.ok) return fail("blocked", resolved.diagnostics);
+    cleanupGit = resolved.value.cleanup;
+    planned = planGitPackUpdate(root, packId, resolved.value.sourceDir, { locator: resolved.value.locator, commit: resolved.value.commit }, parsedCoreLock.lock, snapshot.projectSkills, existingPackLock.lock);
+  } else {
+    planned = planLocalPackUpdate(root, packId, source, parsedCoreLock.lock, snapshot.projectSkills, existingPackLock.lock);
+  }
+  if (!planned.ok) { if (cleanupGit) cleanupGit(); return fail("blocked", planned.diagnostics); }
   data.installedSkills = planned.value.installedSkills;
   data.removedFiles = planned.value.removedFiles;
 
   if (!yes) {
     const ok = context.json ? false : await confirm(`Update pack '${packId}' from '${source}'?`);
-    if (!ok) return fail("blocked", [diag("PACK_UPDATE_CONFIRMATION_REQUIRED", "usage", "error", "Pack update requires confirmation.", "Re-run with --yes after reviewing the source and target paths.", null)]);
+    if (!ok) { if (cleanupGit) cleanupGit(); return fail("blocked", [diag("PACK_UPDATE_CONFIRMATION_REQUIRED", "usage", "error", "Pack update requires confirmation.", "Re-run with --yes after reviewing the source and target paths.", null)]); }
   }
 
   const staged = stageTransaction(root, { command: COMMAND, targets: planned.value.targets });
-  if (!staged.ok) return fail("error", staged.diagnostics);
+  if (!staged.ok) { if (cleanupGit) cleanupGit(); return fail("error", staged.diagnostics); }
   const applied = applyTransaction(root, staged.value);
+  if (cleanupGit) cleanupGit();
   if (!applied.ok) return fail("error", applied.diagnostics);
   cleanupEmptyPackDirs(root, planned.value.removedFiles, planned.value.removedSkillPaths);
   const releaseDiagnostics = release();

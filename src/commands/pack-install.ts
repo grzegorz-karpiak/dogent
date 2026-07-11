@@ -17,8 +17,10 @@ import {
 } from "../io/transaction.js";
 import {
   planLocalPackInstall,
+  planGitPackInstall,
   readExistingPackLock,
 } from "../io/pack-manager.js";
+import { resolveGitPackSource } from "../io/pack-git.js";
 import { PACK_LOCK_FILE } from "../core/parsers/pack-lock.js";
 
 const COMMAND = "pack install";
@@ -128,22 +130,7 @@ export async function runPackInstall(
   const { source, ref, yes } = parsed.value;
   const data = emptyData(source);
 
-  if (ref !== null) {
-    return {
-      status: "blocked",
-      data,
-      diagnostics: [
-        diag(
-          "PACK_GIT_UNSUPPORTED",
-          "usage",
-          "error",
-          "Git pack sources are not supported yet; --ref cannot be used by this version.",
-          "Install from a local directory for now, or use a version that supports Git pack sources.",
-          null,
-        ),
-      ],
-    };
-  }
+  // --ref means Git source mode (T-081).
 
   if (context.project.install === null) {
     return {
@@ -189,14 +176,18 @@ export async function runPackInstall(
     return fail("blocked", existingPackLock.diagnostics);
   }
 
-  const planned = planLocalPackInstall(
-    root,
-    source,
-    parsedCoreLock.lock,
-    snapshot.projectSkills,
-    existingPackLock.lock,
-  );
+  let planned;
+  let cleanupGit: (() => void) | null = null;
+  if (ref !== null) {
+    const resolved = resolveGitPackSource({ locator: source, ref });
+    if (!resolved.ok) return fail("blocked", resolved.diagnostics);
+    cleanupGit = resolved.value.cleanup;
+    planned = planGitPackInstall(root, resolved.value.sourceDir, { locator: resolved.value.locator, commit: resolved.value.commit }, parsedCoreLock.lock, snapshot.projectSkills, existingPackLock.lock);
+  } else {
+    planned = planLocalPackInstall(root, source, parsedCoreLock.lock, snapshot.projectSkills, existingPackLock.lock);
+  }
   if (!planned.ok) {
+    if (cleanupGit) cleanupGit();
     return fail("blocked", planned.diagnostics);
   }
 
@@ -207,6 +198,7 @@ export async function runPackInstall(
     const message = `Install pack '${planned.value.pack.id}' (${planned.value.pack.skills.length} skill(s)) from '${source}'?`;
     const ok = context.json ? false : await confirm(message);
     if (!ok) {
+      if (cleanupGit) cleanupGit();
       return fail("blocked", [
         diag(
           "PACK_INSTALL_CONFIRMATION_REQUIRED",
@@ -225,9 +217,11 @@ export async function runPackInstall(
     targets: planned.value.targets,
   });
   if (!staged.ok) {
+    if (cleanupGit) cleanupGit();
     return fail("error", staged.diagnostics);
   }
   const applied = applyTransaction(root, staged.value);
+  if (cleanupGit) cleanupGit();
   if (!applied.ok) {
     return fail("error", applied.diagnostics);
   }

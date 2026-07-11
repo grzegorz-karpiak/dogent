@@ -238,35 +238,15 @@ export interface PlannedPackInstall {
   lockFile: PackLock;
 }
 
-export function planLocalPackInstall(
+function planPackInstallFromSourceDir(
   projectRootReal: string,
-  sourceDirInput: string,
+  sourceRootReal: string,
+  source: PackSource,
   coreLock: Lockfile | null,
   projectSkills: ProjectSkillsSnapshot | undefined,
   existingPackLock: PackLock | null,
   options: { replacePackId?: string; ignoreProjectSkillIds?: readonly string[] } = {},
 ): { ok: true; value: PlannedPackInstall } | { ok: false; diagnostics: Diagnostic[] } {
-  if (sourceDirInput.trim().length === 0) {
-    return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Pack source path is required.", "Pass a local directory path to 'dogent pack install <source>'.")] };
-  }
-
-  let sourceRootReal: string;
-  try {
-    sourceRootReal = realpathSync(sourceDirInput);
-  } catch {
-    // try resolving relative to cwd? caller should pass absolute/usable path.
-    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_FOUND", `Pack source '${sourceDirInput}' was not found.`, "Pass an existing local pack directory.", sourceDirInput)] };
-  }
-  let sourceInfo: Stats;
-  try {
-    sourceInfo = lstatSync(sourceRootReal);
-  } catch {
-    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_FOUND", `Pack source '${sourceDirInput}' was not found.`, "Pass an existing local pack directory.", sourceDirInput)] };
-  }
-  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
-    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_DIRECTORY", `Pack source '${sourceDirInput}' must be a real directory.`, "Pass a local pack directory containing dogent-pack.json.", sourceDirInput)] };
-  }
-
   const manifestRead = readSourceBytes(sourceRootReal, SKILL_PACK_MANIFEST_FILE);
   if (!manifestRead.ok) return manifestRead;
   const manifestParsed = parseSkillPackManifest(manifestRead.bytes, { path: SKILL_PACK_MANIFEST_FILE });
@@ -373,8 +353,6 @@ export function planLocalPackInstall(
 
   const manifestSha256 = sha256Hex(manifestRead.bytes);
   const contentSha256 = computePackContentSha256(allFileRecords);
-  const sourceLocator = normalizeSourceLocator(sourceRootReal) ?? sourceRootReal.replace(/\\/g, "/");
-  const source: PackSource = { kind: "local", locator: sourceLocator };
 
   const packRecord: PackRecord = {
     id: manifest.id,
@@ -516,6 +494,56 @@ export function planLocalPackInstall(
   };
 }
 
+export function planLocalPackInstall(
+  projectRootReal: string,
+  sourceDirInput: string,
+  coreLock: Lockfile | null,
+  projectSkills: ProjectSkillsSnapshot | undefined,
+  existingPackLock: PackLock | null,
+  options: { replacePackId?: string; ignoreProjectSkillIds?: readonly string[] } = {},
+): { ok: true; value: PlannedPackInstall } | { ok: false; diagnostics: Diagnostic[] } {
+  if (sourceDirInput.trim().length === 0) {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Pack source path is required.", "Pass a local directory path to 'dogent pack install <source>'.")] };
+  }
+  let sourceRootReal: string;
+  try {
+    sourceRootReal = realpathSync(sourceDirInput);
+  } catch {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_FOUND", `Pack source '${sourceDirInput}' was not found.`, "Pass an existing local pack directory.", sourceDirInput)] };
+  }
+  let sourceInfo: Stats;
+  try {
+    sourceInfo = lstatSync(sourceRootReal);
+  } catch {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_FOUND", `Pack source '${sourceDirInput}' was not found.`, "Pass an existing local pack directory.", sourceDirInput)] };
+  }
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_DIRECTORY", `Pack source '${sourceDirInput}' must be a real directory.`, "Pass a local pack directory containing dogent-pack.json.", sourceDirInput)] };
+  }
+  const sourceLocator = normalizeSourceLocator(sourceRootReal) ?? sourceRootReal.replace(/\\/g, "/");
+  return planPackInstallFromSourceDir(projectRootReal, sourceRootReal, { kind: "local", locator: sourceLocator }, coreLock, projectSkills, existingPackLock, options);
+}
+
+export function planGitPackInstall(
+  projectRootReal: string,
+  sourceDir: string,
+  source: { locator: string; commit: string },
+  coreLock: Lockfile | null,
+  projectSkills: ProjectSkillsSnapshot | undefined,
+  existingPackLock: PackLock | null,
+  options: { replacePackId?: string; ignoreProjectSkillIds?: readonly string[] } = {},
+): { ok: true; value: PlannedPackInstall } | { ok: false; diagnostics: Diagnostic[] } {
+  return planPackInstallFromSourceDir(
+    projectRootReal,
+    sourceDir,
+    { kind: "git", locator: source.locator, commit: source.commit },
+    coreLock,
+    projectSkills,
+    existingPackLock,
+    options,
+  );
+}
+
 export function readExistingPackLock(
   projectRootReal: string,
 ): { ok: true; lock: PackLock | null } | { ok: false; diagnostics: Diagnostic[] } {
@@ -551,10 +579,11 @@ function getPack(lock: PackLock | null, packId: string): PackRecord | null {
   return lock?.packs.find((pack) => pack.id === packId) ?? null;
 }
 
-export function planLocalPackUpdate(
+function planPackUpdateFromSourceDir(
   projectRootReal: string,
   packId: string,
-  sourceDirInput: string,
+  sourceDir: string,
+  source: PackSource,
   coreLock: Lockfile | null,
   projectSkills: ProjectSkillsSnapshot | undefined,
   existingPackLock: PackLock | null,
@@ -564,14 +593,11 @@ export function planLocalPackUpdate(
   if (current === null) {
     return { ok: false, diagnostics: [diag("PACK_NOT_INSTALLED", `Pack '${packId}' is not installed.`, "Install the pack first or choose an installed pack id.", PACK_LOCK_FILE)] };
   }
-  if (sourceDirInput.trim().length === 0) {
-    return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Pack source path is required for local update.", "Pass a local directory path to 'dogent pack update <pack-id> <source>'.")] };
-  }
 
-  // Build candidate from source using same logic as install but targeting existing id.
-  const plannedInstall = planLocalPackInstall(
+  const plannedInstall = planPackInstallFromSourceDir(
     projectRootReal,
-    sourceDirInput,
+    sourceDir,
+    source,
     coreLock,
     projectSkills,
     existing,
@@ -580,7 +606,7 @@ export function planLocalPackUpdate(
   if (!plannedInstall.ok) return plannedInstall;
   const nextPack = plannedInstall.value.pack;
   if (nextPack.id !== packId) {
-    return { ok: false, diagnostics: [diag("PACK_ID_MISMATCH", `Source pack id '${nextPack.id}' does not match requested pack '${packId}'.`, "Use a source directory for the installed pack id.", SKILL_PACK_MANIFEST_FILE)] };
+    return { ok: false, diagnostics: [diag("PACK_ID_MISMATCH", `Source pack id '${nextPack.id}' does not match requested pack '${packId}'.`, "Use a source for the installed pack id.", SKILL_PACK_MANIFEST_FILE)] };
   }
 
   // Pinned/local revision checks: for local source, require manifest/content hash change awareness by refusing identical no-op? No-op is safe.
@@ -646,6 +672,44 @@ export function planLocalPackUpdate(
       installedSkills: nextPack.skills.map((s) => s.id),
     },
   };
+}
+
+export function planLocalPackUpdate(
+  projectRootReal: string,
+  packId: string,
+  sourceDirInput: string,
+  coreLock: Lockfile | null,
+  projectSkills: ProjectSkillsSnapshot | undefined,
+  existingPackLock: PackLock | null,
+): { ok: true; value: PlannedPackMutation } | { ok: false; diagnostics: Diagnostic[] } {
+  if (sourceDirInput.trim().length === 0) {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Pack source path is required for local update.", "Pass a local directory path to 'dogent pack update <pack-id> <source>'.")] };
+  }
+  let sourceRootReal: string;
+  try { sourceRootReal = realpathSync(sourceDirInput); } catch {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_FOUND", `Pack source '${sourceDirInput}' was not found.`, "Pass an existing local pack directory.", sourceDirInput)] };
+  }
+  let sourceInfo: Stats;
+  try { sourceInfo = lstatSync(sourceRootReal); } catch {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_FOUND", `Pack source '${sourceDirInput}' was not found.`, "Pass an existing local pack directory.", sourceDirInput)] };
+  }
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isDirectory()) {
+    return { ok: false, diagnostics: [diag("PACK_SOURCE_NOT_DIRECTORY", `Pack source '${sourceDirInput}' must be a real directory.`, "Pass a local pack directory containing dogent-pack.json.", sourceDirInput)] };
+  }
+  const sourceLocator = normalizeSourceLocator(sourceRootReal) ?? sourceRootReal.replace(/\\/g, "/");
+  return planPackUpdateFromSourceDir(projectRootReal, packId, sourceRootReal, { kind: "local", locator: sourceLocator }, coreLock, projectSkills, existingPackLock);
+}
+
+export function planGitPackUpdate(
+  projectRootReal: string,
+  packId: string,
+  sourceDir: string,
+  source: { locator: string; commit: string },
+  coreLock: Lockfile | null,
+  projectSkills: ProjectSkillsSnapshot | undefined,
+  existingPackLock: PackLock | null,
+): { ok: true; value: PlannedPackMutation } | { ok: false; diagnostics: Diagnostic[] } {
+  return planPackUpdateFromSourceDir(projectRootReal, packId, sourceDir, { kind: "git", locator: source.locator, commit: source.commit }, coreLock, projectSkills, existingPackLock);
 }
 
 export function planLocalPackUninstall(
