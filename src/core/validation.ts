@@ -15,6 +15,13 @@ import {
   classifyOpenCodeConfig,
   type OpenCodeConfigClassification,
 } from "./parsers/opencode-config.js";
+import {
+  PACK_LOCK_FILE,
+  parsePackLock,
+  validatePackState,
+  type PackLock,
+  type PackStateSnapshot,
+} from "./parsers/pack-lock.js";
 import { parseRoadmap, type ParsedRoadmap } from "./parsers/roadmap.js";
 import {
   validateProjectSkills,
@@ -54,6 +61,10 @@ export interface CoreValidationInput {
   config: string | Uint8Array | null;
   /** Raw `dogent.lock.json` bytes, or null when the file is missing. */
   lock: string | Uint8Array | null;
+  /** Raw `dogent.pack-lock.json` bytes, or null/undefined when absent. */
+  packLock?: string | Uint8Array | null;
+  /** Live pack-owned file snapshot; omitted when the adapter did not inspect packs. */
+  packState?: PackStateSnapshot;
   /** Raw `docs/ROADMAP.md` bytes, or null when the file is missing. */
   roadmap: string | null;
   /** Raw `docs/BACKLOG.md` bytes, or null when the file is missing. */
@@ -90,6 +101,7 @@ export interface CoreValidationResult {
   };
   opencodeConfig: OpenCodeConfigClassification | null;
   projectSkills: ParsedProjectSkill[];
+  packLock: PackLock | null;
 }
 
 const CONFIG_PATH = "dogent.config.json";
@@ -252,6 +264,28 @@ export function validateProject(input: CoreValidationInput): CoreValidationResul
     lock = parsed.lock;
   }
 
+  let packLock: PackLock | null = null;
+  if (input.packLock !== undefined && input.packLock !== null) {
+    const parsedPackLock = parsePackLock(input.packLock, {
+      path: PACK_LOCK_FILE,
+    });
+    diagnostics.push(...parsedPackLock.diagnostics);
+    packLock = parsedPackLock.lock;
+  }
+  const packOwnedSkillIds = new Set<string>();
+  if (packLock !== null) {
+    for (const pack of packLock.packs) {
+      for (const skill of pack.skills) packOwnedSkillIds.add(skill.id);
+    }
+    const packValidation = validatePackState({
+      lock: packLock,
+      snapshot: input.packState,
+      coreLock: lock,
+      projectSkills: input.projectSkills,
+    });
+    diagnostics.push(...packValidation.diagnostics);
+  }
+
   let targets: readonly ConfigTarget[] | null = null;
   let opencodeConfigPathConsistent = false;
   if (config !== null && lock !== null) {
@@ -411,7 +445,15 @@ export function validateProject(input: CoreValidationInput): CoreValidationResul
     lock !== null &&
     input.projectSkills !== undefined
   ) {
-    const validated = validateProjectSkills(input.projectSkills, {
+    const skillsSnapshot =
+      packOwnedSkillIds.size === 0
+        ? input.projectSkills
+        : {
+            entries: input.projectSkills.entries.filter(
+              (entry) => !packOwnedSkillIds.has(entry.name),
+            ),
+          };
+    const validated = validateProjectSkills(skillsSnapshot, {
       ownedOfficialIds: ownedOfficialSkillIds(lock),
     });
     diagnostics.push(...validated.diagnostics);
@@ -455,5 +497,6 @@ export function validateProject(input: CoreValidationInput): CoreValidationResul
     },
     opencodeConfig,
     projectSkills,
+    packLock,
   };
 }

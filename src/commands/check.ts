@@ -5,6 +5,7 @@ import { sortDiagnostics } from "../core/diagnostics.js";
 import { parseManagedBlock } from "../core/parsers/managed-block.js";
 import { validateProject } from "../core/validation.js";
 import { canonicalTextHash, packageRootFrom, readPackageVersion } from "../io/manifest.js";
+import { loadPackState } from "../io/pack-state.js";
 import {
   inspectLiveArtifact,
   loadProjectSnapshot,
@@ -227,9 +228,12 @@ function runCheck(
   }
 
   const snapshot = loadProjectSnapshot(root);
+  const packState = loadPackState(root);
   const validation = validateProject({
     config: snapshot.config,
     lock: snapshot.lock,
+    packLock: packState.lock,
+    packState: packState.snapshot,
     roadmap: snapshot.roadmap,
     backlog: snapshot.backlog,
     activePlan: snapshot.activePlan,
@@ -246,6 +250,7 @@ function runCheck(
 
   const diagnostics: Diagnostic[] = [
     ...snapshot.diagnostics,
+    ...packState.diagnostics,
     ...validation.diagnostics,
   ];
   const config = validation.configuration.config;
@@ -437,8 +442,11 @@ function runCheck(
   }
 
   const sorted = sortDiagnostics(diagnostics);
+  const checkedDocuments = [
+    ...new Set([...snapshot.checkedDocuments, ...packState.checkedDocuments]),
+  ].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const data: CheckData = {
-    checkedDocuments: snapshot.checkedDocuments,
+    checkedDocuments,
     managedArtifacts: { valid, missing, modified },
     packageVersion: { installed, locked, matches },
     frozen,
