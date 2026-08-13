@@ -29,7 +29,7 @@ import {
   parseSkillPackSkill,
 } from "../core/parsers/skill-pack.js";
 import type { ProjectSkillsSnapshot } from "../core/parsers/project-skills.js";
-import { readFileSafe, resolveContainedPath, resolveRoot } from "./fs-safe.js";
+import { readFileSafe, resolveContainedPath } from "./fs-safe.js";
 import { sha256Hex } from "./manifest.js";
 import type { TransactionTarget } from "./transaction.js";
 

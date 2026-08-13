@@ -176,7 +176,7 @@ export async function runPackInstall(
     return fail("blocked", existingPackLock.diagnostics);
   }
 
-  let planned;
+  let planned: ReturnType<typeof planLocalPackInstall>;
   let cleanupGit: (() => void) | null = null;
   if (ref !== null) {
     const resolved = resolveGitPackSource({ locator: source, ref });

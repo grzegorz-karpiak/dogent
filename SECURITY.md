@@ -91,16 +91,27 @@ authentication system. Its controls are layered and have different strengths:
   being manipulated. `AGENTS.md` is advisory project instruction and provides no
   technical command or model enforcement.
 
-## Skill Packs (planned Extension System)
+## Skill Packs (Extension System)
 
-Skill Packs are post-v1 Stage 6 and are not implemented in v1. The approved
-contract keeps packs outside Core and Project Skills: strict `dogent-pack.json`
-manifests install project-locally under `.opencode/skills/<pack-id>-<skill-name>/`
-and are recorded only in a separate `dogent.pack-lock.json`. Pack operations do
-not modify Core files, config, agents or permissions, grant permissions, or run
-pack scripts. Git auth delegates to user credentials/SSH, requires a pinned
-`--ref` verified by SHA-256 hashes, does not sign packages, and fails cleanly on
-unavailable or revoked repositories; pack content is untrusted repository data.
+Skill Packs (Stage 6) are implemented as an extension layer outside Core and
+Project Skills. Strict `dogent-pack.json` manifests install project-locally
+under `.opencode/skills/<pack-id>-<skill-name>/` and are recorded only in a
+separate `dogent.pack-lock.json`.
+
+Security/limits:
+
+- Pack install/update/uninstall does not modify Core files, config, agents, or
+  permissions, does not grant permissions, and does not run pack scripts.
+- Git sources require an explicit pinned `--ref`; Dōgent resolves the ref to an
+  exact commit SHA and records it. Authentication is delegated to existing
+  Git credential helpers/SSH agent configuration; Dōgent does not store or
+  prompt for credentials/tokens.
+- Manifest, declared files, and installed content are verified by SHA-256
+  hashes. Collisions with Core or Project Skills are refused.
+- Pack content is untrusted repository data. Unavailable/revoked repositories,
+  missing refs, hash mismatches, and lock contention fail with diagnostics and
+  preserve the previous install (atomic transaction / no partial writes).
+- No package signing or signature verification is implemented.
 
 ## Prompt-injection resilience
 

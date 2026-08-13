@@ -169,14 +169,29 @@ user-owned: Dōgent validates them, preserves them byte-for-byte and never adds
 them to the lock; `init` and `sync` never modify them, and both Dōgent agents
 are denied edits to them.
 
-## Skill Packs (planned Extension System)
+## Skill Packs (Extension System)
 
-Skill Packs are post-v1 Stage 6 and are not implemented in v1. The approved
-contract adds domain skills from local directories or Git repositories using
-`dogent-pack.json`, installed as `.opencode/skills/<pack-id>-<skill-name>/`
-and tracked in a separate `dogent.pack-lock.json`; Core and Project Skills are
-never changed. Git sources require an explicit pinned `--ref`, use existing
-Git credentials/SSH and SHA-256 hashes; planned CLI: `dogent pack install|update|uninstall`.
+Skill Packs (Stage 6) add domain skills from a local directory or a Git
+repository using a strict `dogent-pack.json` manifest. Packs install
+project-locally under `.opencode/skills/<pack-id>-<skill-name>/` and are
+tracked only in a separate `dogent.pack-lock.json`; Core files, config, agents,
+permissions, and Project Skills are never changed.
+
+CLI:
+
+```bash
+dogent pack install <source> [--ref <commit-or-tag>] [--yes] [--json]
+dogent pack update <pack-id> <source> [--ref <commit-or-tag>] [--yes] [--json]
+dogent pack uninstall <pack-id> [--yes] [--json]
+```
+
+Git sources require an explicit pinned `--ref`; Dōgent resolves it to an exact
+commit SHA and records it in `dogent.pack-lock.json`. Git authentication is
+delegated to the user's existing credential helper/SSH agent; Dōgent does not
+store credentials or tokens. Pack content is untrusted repository data and is
+verified by SHA-256 manifest/content/file hashes. On unavailable/revoked
+sources, bad refs, collisions, or lock contention, commands fail with
+diagnostics and leave the previous install unchanged (no partial writes).
 
 ## Shared approvals
 

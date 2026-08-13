@@ -59,8 +59,8 @@ Commands:
   plan start
   task done [<task-id>]
   stage next [<stage-id>]
-  pack install <source>
-  pack update <pack-id> <source>
+  pack install <source> [--ref <commit-or-tag>]
+  pack update <pack-id> <source> [--ref <commit-or-tag>]
   pack uninstall <pack-id>
 
 Global flags:

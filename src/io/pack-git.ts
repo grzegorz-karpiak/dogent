@@ -39,17 +39,6 @@ function runGit(args: readonly string[], cwd: string): GitResult {
   };
 }
 
-function sanitize(text: string): string {
-  // Remove URLs with possible userinfo and long noisy lines; keep a short hint.
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0)
-    .map((l) => l.replace(/[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/\s]*@/g, "<redacted>@"))
-    .map((l) => (l.length > 200 ? `${l.slice(0, 200)}…` : l));
-  return lines.slice(0, 3).join(" | ");
-}
-
 
 function isCommitSha(ref: string): boolean {
   return /^[0-9a-f]{40}$/.test(ref) || /^[0-9a-f]{64}$/.test(ref);
@@ -67,7 +56,14 @@ export function resolveGitPackSource(input: {
   if (ref.length === 0) {
     return { ok: false, diagnostics: [diag("PACK_GIT_REF_REQUIRED", "Git pack source requires an explicit --ref <commit-or-tag>.", "Re-run with --ref <commit-or-tag>.", null)] };
   }
-  if (/[\u0000-\u001f\u007f]/.test(locator) || /[\u0000-\u001f\u007f]/.test(ref)) {
+  const hasControlChars = (value: string): boolean => {
+    for (let i = 0; i < value.length; i += 1) {
+      const code = value.charCodeAt(i);
+      if (code <= 0x1f || code === 0x7f) return true;
+    }
+    return false;
+  };
+  if (hasControlChars(locator) || hasControlChars(ref)) {
     return { ok: false, diagnostics: [diag("PACK_SOURCE_INVALID", "Git source locator/ref contains invalid control characters.", "Use a valid Git locator and ref.", null)] };
   }
   if (/[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#\s]*@/.test(locator)) {
@@ -84,7 +80,7 @@ export function resolveGitPackSource(input: {
     try { rmSync(tempDir, { recursive: true, force: true }); } catch { /* best effort */ }
   };
 
-  const clone = runGit(["clone", "--no-checkout", "--quiet", locator, tempDir + "/repo"], tempDir);
+  const clone = runGit(["clone", "--no-checkout", "--quiet", locator, `${tempDir}/repo`], tempDir);
   const repoDir = join(tempDir, "repo");
   if (clone.status !== 0) {
     cleanup();

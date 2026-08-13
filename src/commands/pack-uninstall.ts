@@ -49,7 +49,7 @@ async function confirm(message: string): Promise<boolean> {
 }
 
 function humanSummary(data: PackUninstallData): string {
-  return [`Dōgent pack uninstall`, `Pack: ${data.packId}`, `Removed files: ${data.removedFiles.length}`, `Lock: ${data.lockPath}`].join("\n") + "\n";
+  return `${[`Dōgent pack uninstall`, `Pack: ${data.packId}`, `Removed files: ${data.removedFiles.length}`, `Lock: ${data.lockPath}`].join("\n")}\n`;
 }
 
 export async function runPackUninstall(context: CommandContext): Promise<CommandHandlerResult<PackUninstallData>> {

@@ -88,12 +88,12 @@ function writeInstalledProject(root: string): void {
 
 function makeLocalPack(root: string): string {
   const pack = join(root, "backend-pack");
-  write(join(pack, "dogent-pack.json"), JSON.stringify({
+  write(join(pack, "dogent-pack.json"), `${JSON.stringify({
     manifestVersion: 1,
     id: "backend",
     version: "0.1.0",
     skills: [{ name: "api-design", path: "skills/api-design/SKILL.md" }],
-  }, null, 2) + "\n");
+  }, null, 2)}\n`);
   write(join(pack, "skills/api-design/SKILL.md"), [
     "---",
     "name: backend-api-design",
@@ -275,7 +275,7 @@ test("pack update replaces owned files atomically and preserves previous install
 
     // invalid update: manifest id mismatch should fail and keep previous install
     const badSource = makeLocalPack(join(sourceRoot, "bad"));
-    write(join(badSource, "dogent-pack.json"), JSON.stringify({ manifestVersion: 1, id: "other", version: "0.1.0", skills: [{ name: "api-design", path: "skills/api-design/SKILL.md" }] }, null, 2) + "\n");
+    write(join(badSource, "dogent-pack.json"), `${JSON.stringify({ manifestVersion: 1, id: "other", version: "0.1.0", skills: [{ name: "api-design", path: "skills/api-design/SKILL.md" }] }, null, 2)}\n`);
     const bad = await runUpdate(root, "backend", badSource);
     assert.notEqual(bad.exitCode, 0);
     assert.equal(existsSync(join(root, ".opencode/skills/backend-api-design/references/api.md")), false);

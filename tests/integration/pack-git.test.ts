@@ -7,7 +7,6 @@ import test from "node:test";
 import { runCli } from "../../src/cli.js";
 import { createPackInstallCommand } from "../../src/commands/pack-install.js";
 import { createPackUpdateCommand } from "../../src/commands/pack-update.js";
-import { createCheckCommand } from "../../src/commands/check.js";
 import { parseManagedBlock } from "../../src/core/parsers/managed-block.js";
 import { canonicalTextHash } from "../../src/io/manifest.js";
 
@@ -27,6 +26,7 @@ function git(cwd: string, args: string[]): string {
 function writeInstalledProject(root: string): void {
   let fixturePath = new URL("../../../tests/fixtures/parity/cases.json", import.meta.url);
   try { readFileSync(fixturePath); } catch { fixturePath = new URL("../fixtures/parity/cases.json", import.meta.url); }
+  // biome-ignore lint/suspicious/noExplicitAny: test fixture shape
   const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as { cases: Array<{ name: string; input: any }> };
   const found = fixture.cases.find((c) => c.name === "valid-full-installation");
   if (!found) throw new Error("missing fixture");
@@ -58,7 +58,7 @@ function makePackRepo(repoRoot: string, version = "0.1.0", body = "Use for API d
   git(repoRoot, ["init"]);
   git(repoRoot, ["config", "user.email", "test@example.com"]);
   git(repoRoot, ["config", "user.name", "Test"]);
-  write(join(repoRoot, "dogent-pack.json"), JSON.stringify({ manifestVersion: 1, id: "backend", version, skills: [{ name: "api-design", path: "skills/api-design/SKILL.md" }] }, null, 2) + "\n");
+  write(join(repoRoot, "dogent-pack.json"), `${JSON.stringify({ manifestVersion: 1, id: "backend", version, skills: [{ name: "api-design", path: "skills/api-design/SKILL.md" }] }, null, 2)}\n`);
   write(join(repoRoot, "skills/api-design/SKILL.md"), `---\nname: backend-api-design\ndescription: Designs backend APIs.\n---\n\n## When to use\n${body}\n`);
   write(join(repoRoot, "skills/api-design/references/api.md"), "API notes.\n");
   git(repoRoot, ["add", "."]);

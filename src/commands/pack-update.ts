@@ -65,7 +65,7 @@ async function confirm(message: string): Promise<boolean> {
 }
 
 function humanSummary(data: PackUpdateData): string {
-  return [`Dōgent pack update`, `Pack: ${data.packId}`, `Source: ${data.source}`, `Installed skills: ${data.installedSkills.join(", ") || "none"}`, `Removed files: ${data.removedFiles.length}`, `Lock: ${data.lockPath}`].join("\n") + "\n";
+  return `${[`Dōgent pack update`, `Pack: ${data.packId}`, `Source: ${data.source}`, `Installed skills: ${data.installedSkills.join(", ") || "none"}`, `Removed files: ${data.removedFiles.length}`, `Lock: ${data.lockPath}`].join("\n")}\n`;
 }
 
 export async function runPackUpdate(context: CommandContext): Promise<CommandHandlerResult<PackUpdateData>> {
@@ -91,7 +91,7 @@ export async function runPackUpdate(context: CommandContext): Promise<CommandHan
   const existingPackLock = readExistingPackLock(root);
   if (!existingPackLock.ok) return fail("blocked", existingPackLock.diagnostics);
 
-  let planned;
+  let planned: ReturnType<typeof planLocalPackUpdate>;
   let cleanupGit: (() => void) | null = null;
   if (ref !== null) {
     const resolved = resolveGitPackSource({ locator: source, ref });
