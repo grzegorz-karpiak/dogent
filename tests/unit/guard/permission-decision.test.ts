@@ -271,6 +271,7 @@ test("exposes the closed guard rule list and workflow document paths", () => {
   assert.deepEqual(STATIC_PROTECTED_FILES, [
     "dogent.config.json",
     "dogent.lock.json",
+    "dogent.pack-lock.json",
     "AGENTS.md",
     ".gitignore",
   ]);

@@ -14,6 +14,7 @@ export type ProtectedPathRuleId = (typeof PROTECTED_PATH_RULE_IDS)[number];
 export const STATIC_PROTECTED_FILES = [
   "dogent.config.json",
   "dogent.lock.json",
+  "dogent.pack-lock.json",
   "AGENTS.md",
   ".gitignore",
 ] as const;
