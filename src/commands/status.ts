@@ -1,15 +1,15 @@
+import { usageDiagnostic } from "../cli/response.js";
+import type {
+  CommandContext,
+  CommandHandlerResult,
+  CommandRegistration,
+} from "../cli.js";
 import type { Diagnostic, DiagnosticCategory } from "../core/diagnostics.js";
 import { sortDiagnostics } from "../core/diagnostics.js";
 import type { BacklogTaskStatus } from "../core/parsers/backlog.js";
 import type { ActivePlanStatus } from "../core/state-machine.js";
 import { validateProject } from "../core/validation.js";
 import { loadProjectSnapshot, probeRecovery } from "../io/project-snapshot.js";
-import type {
-  CommandContext,
-  CommandHandlerResult,
-  CommandRegistration,
-} from "../cli.js";
-import { usageDiagnostic } from "../cli/response.js";
 
 export type NextActionKind = "cli-command" | "slash-command" | "instruction";
 
@@ -87,12 +87,11 @@ function humanStatusSummary(data: StatusData): string {
   } else if (data.stage.id === null) {
     lines.push(`Stage: unavailable (${data.stage.status ?? "invalid"})`);
   } else {
-    lines.push(`Stage: ${data.stage.id} — ${data.stage.title} (${data.stage.status})`);
+    lines.push(`Stage: ${data.stage.id} - ${data.stage.title} (${data.stage.status})`);
   }
   if (data.stage.status !== "complete") {
     lines.push(
-      `Tasks: ${data.tasks.done}/${data.tasks.total} done; queue head: ${
-        data.nextTask === null ? "none" : `${data.nextTask.id} (${data.nextTask.status})`
+      `Tasks: ${data.tasks.done}/${data.tasks.total} done; queue head: ${data.nextTask === null ? "none" : `${data.nextTask.id} (${data.nextTask.status})`
       }${data.tasks.blocked ? " [blocked]" : ""}`,
     );
     lines.push(
@@ -105,7 +104,7 @@ function humanStatusSummary(data: StatusData): string {
   lines.push(
     data.nextAction === null
       ? "Next: none"
-      : `Next: ${data.nextAction.value} — ${data.nextAction.purpose}`,
+      : `Next: ${data.nextAction.value} - ${data.nextAction.purpose}`,
   );
   return `${lines.join("\n")}\n`;
 }
@@ -118,15 +117,15 @@ function runStatus(
     const arg = context.args[0];
     const item = arg.startsWith("-")
       ? usageDiagnostic(
-          "USAGE_UNKNOWN_FLAG",
-          `Unknown flag '${arg}' for status.`,
-          "Run dogent --help to list supported flags.",
-        )
+        "USAGE_UNKNOWN_FLAG",
+        `Unknown flag '${arg}' for status.`,
+        "Run dogent --help to list supported flags.",
+      )
       : usageDiagnostic(
-          "USAGE_INVALID_ARGUMENT",
-          `Unexpected argument '${arg}' for status.`,
-          "Run dogent --help to list supported flags.",
-        );
+        "USAGE_INVALID_ARGUMENT",
+        `Unexpected argument '${arg}' for status.`,
+        "Run dogent --help to list supported flags.",
+      );
     return { status: "error", data: emptyData(), diagnostics: [item] };
   }
 
@@ -136,15 +135,15 @@ function runStatus(
       context.project.diagnostics.length > 0
         ? context.project.diagnostics
         : [
-            diagnostic(
-              "INCOMPLETE_OR_INVALID_INSTALLATION",
-              "installation",
-              "error",
-              "No valid Dōgent installation was found.",
-              "Run dogent init on a clean project or restore dogent.config.json and dogent.lock.json.",
-              null,
-            ),
-          ];
+          diagnostic(
+            "INCOMPLETE_OR_INVALID_INSTALLATION",
+            "installation",
+            "error",
+            "No valid Dōgent installation was found.",
+            "Run dogent init on a clean project or restore dogent.config.json and dogent.lock.json.",
+            null,
+          ),
+        ];
     const sorted = sortDiagnostics(diagnostics);
     return {
       status: "blocked",
@@ -355,16 +354,16 @@ function runStatus(
   ) {
     nextAction = opencode
       ? {
-          kind: "slash-command",
-          value: "/dogent-backlog",
-          purpose: "Populate the empty active-stage backlog.",
-        }
+        kind: "slash-command",
+        value: "/dogent-backlog",
+        purpose: "Populate the empty active-stage backlog.",
+      }
       : {
-          kind: "instruction",
-          value:
-            "Ask your coding agent to populate docs/BACKLOG.md from the active ROADMAP stage.",
-          purpose: "Populate the empty active-stage backlog.",
-        };
+        kind: "instruction",
+        value:
+          "Ask your coding agent to populate docs/BACKLOG.md from the active ROADMAP stage.",
+        purpose: "Populate the empty active-stage backlog.",
+      };
   } else if (queueHead?.status === "blocked") {
     nextAction = {
       kind: "instruction",
@@ -375,16 +374,16 @@ function runStatus(
   } else if (queueHead !== null && planStatus === "none") {
     nextAction = opencode
       ? {
-          kind: "slash-command",
-          value: "/dogent-plan",
-          purpose: "Plan the queue-head task.",
-        }
+        kind: "slash-command",
+        value: "/dogent-plan",
+        purpose: "Plan the queue-head task.",
+      }
       : {
-          kind: "instruction",
-          value:
-            "Ask your coding agent to prepare docs/PLAN.md for the queue-head task.",
-          purpose: "Plan the queue-head task.",
-        };
+        kind: "instruction",
+        value:
+          "Ask your coding agent to prepare docs/PLAN.md for the queue-head task.",
+        purpose: "Plan the queue-head task.",
+      };
   } else if (planStatus === "draft") {
     if (openQuestionsDraft) {
       nextAction = {
@@ -415,16 +414,16 @@ function runStatus(
   } else if (planStatus === "in-progress") {
     nextAction = opencode
       ? {
-          kind: "slash-command",
-          value: "/dogent-execute",
-          purpose: "Execute the in-progress PLAN.",
-        }
+        kind: "slash-command",
+        value: "/dogent-execute",
+        purpose: "Execute the in-progress PLAN.",
+      }
       : {
-          kind: "instruction",
-          value:
-            "Ask your coding agent to execute the in-progress PLAN and present the completion report.",
-          purpose: "Execute the in-progress PLAN.",
-        };
+        kind: "instruction",
+        value:
+          "Ask your coding agent to execute the in-progress PLAN and present the completion report.",
+        purpose: "Execute the in-progress PLAN.",
+      };
   } else if (planStatus === "none" && queueHead === null) {
     if (data.tasks.total > 0 && data.tasks.done === data.tasks.total) {
       nextAction = {
@@ -436,15 +435,15 @@ function runStatus(
     } else {
       nextAction = opencode
         ? {
-            kind: "slash-command",
-            value: "/dogent-backlog",
-            purpose: "Add the next task to the active-stage backlog.",
-          }
+          kind: "slash-command",
+          value: "/dogent-backlog",
+          purpose: "Add the next task to the active-stage backlog.",
+        }
         : {
-            kind: "instruction",
-            value: "Ask your coding agent to add the next task to docs/BACKLOG.md.",
-            purpose: "Add the next task to the active-stage backlog.",
-          };
+          kind: "instruction",
+          value: "Ask your coding agent to add the next task to docs/BACKLOG.md.",
+          purpose: "Add the next task to the active-stage backlog.",
+        };
     }
   }
 

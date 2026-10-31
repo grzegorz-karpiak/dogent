@@ -1,6 +1,31 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  type CommandStatus,
+  type CommonResponse,
+  createErrorResponse,
+  createOkResponse,
+  createResponse,
+  type ExitCode,
+  serializeResponse,
+  usageDiagnostic,
+} from "./cli/response.js";
+import { createCheckCommand } from "./commands/check.js";
+import { createDoctorCommand } from "./commands/doctor.js";
+import { createInitCommand } from "./commands/init.js";
+import { createPackInstallCommand } from "./commands/pack-install.js";
+import { createPackUninstallCommand } from "./commands/pack-uninstall.js";
+import { createPackUpdateCommand } from "./commands/pack-update.js";
+import { createPlanApproveCommand } from "./commands/plan-approve.js";
+import { createPlanDiscardCommand } from "./commands/plan-discard.js";
+import { createPlanReviseCommand } from "./commands/plan-revise.js";
+import { createPlanStartCommand } from "./commands/plan-start.js";
+import { createRecoverCommand } from "./commands/recover.js";
+import { createStageNextCommand } from "./commands/stage-next.js";
+import { createStatusCommand } from "./commands/status.js";
+import { createSyncCommand } from "./commands/sync.js";
+import { createTaskDoneCommand } from "./commands/task-done.js";
 import type { Diagnostic } from "./core/diagnostics.js";
 import type { ParsedConfig } from "./core/parsers/config.js";
 import type { Lockfile } from "./core/parsers/lock.js";
@@ -10,36 +35,11 @@ import {
   discoverProjectBoundary,
   type ProjectBoundary,
 } from "./io/project-root.js";
-import {
-  createErrorResponse,
-  createOkResponse,
-  createResponse,
-  serializeResponse,
-  usageDiagnostic,
-  type CommandStatus,
-  type CommonResponse,
-  type ExitCode,
-} from "./cli/response.js";
-import { createCheckCommand } from "./commands/check.js";
-import { createDoctorCommand } from "./commands/doctor.js";
-import { createInitCommand } from "./commands/init.js";
-import { createPlanApproveCommand } from "./commands/plan-approve.js";
-import { createPlanDiscardCommand } from "./commands/plan-discard.js";
-import { createPlanReviseCommand } from "./commands/plan-revise.js";
-import { createPlanStartCommand } from "./commands/plan-start.js";
-import { createRecoverCommand } from "./commands/recover.js";
-import { createStageNextCommand } from "./commands/stage-next.js";
-import { createTaskDoneCommand } from "./commands/task-done.js";
-import { createStatusCommand } from "./commands/status.js";
-import { createSyncCommand } from "./commands/sync.js";
-import { createPackInstallCommand } from "./commands/pack-install.js";
-import { createPackUpdateCommand } from "./commands/pack-update.js";
-import { createPackUninstallCommand } from "./commands/pack-uninstall.js";
 
 const CONFIG_PATH = "dogent.config.json";
 const LOCK_PATH = "dogent.lock.json";
 
-export const USAGE_TEXT = `dogent — deterministic workflow CLI for coding agents
+export const USAGE_TEXT = `dogent - deterministic workflow CLI for coding agents
 
 Usage:
   dogent <command> [options]
@@ -474,8 +474,10 @@ export async function runCli(
   argv: readonly string[],
   options: CliRunOptions = {},
 ): Promise<CliRunResult> {
-  const stdout = options.stdout ?? ((text: string) => process.stdout.write(text));
-  const stderr = options.stderr ?? ((text: string) => process.stderr.write(text));
+  const stdout =
+    options.stdout ?? ((text: string) => process.stdout.write(text));
+  const stderr =
+    options.stderr ?? ((text: string) => process.stderr.write(text));
   const baseCwd = options.cwd ?? process.cwd();
   const parsed = parseGlobalArgs(argv, baseCwd);
   if (!parsed.ok) {
@@ -630,7 +632,9 @@ export async function runCli(
 }
 
 const invokedPath =
-  process.argv[1] === undefined ? null : pathToFileURL(resolve(process.argv[1])).href;
+  process.argv[1] === undefined
+    ? null
+    : pathToFileURL(resolve(process.argv[1])).href;
 if (invokedPath !== null && import.meta.url === invokedPath) {
   const result = await runCli(process.argv.slice(2));
   process.exitCode = result.exitCode;

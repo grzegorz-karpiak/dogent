@@ -21,3 +21,4 @@ tests/ruleset/agents-mandate.md
 /.dogent/cli.lock
 /.dogent/audit.log
 # dogent:end
+.vscode/settings.json

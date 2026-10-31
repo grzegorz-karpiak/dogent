@@ -1,31 +1,31 @@
-import { sortDiagnostics, type Diagnostic } from "../core/diagnostics.js";
-import { parseApprovals } from "../core/parsers/approvals.js";
-import { parseBacklog } from "../core/parsers/backlog.js";
-import { parseActivePlan, type ParsedPlan } from "../core/parsers/plan.js";
-import { computePlanApprovalHash } from "../core/plan-hash.js";
-import { approvePlan, type WorkflowSnapshot } from "../core/state-machine.js";
 import type {
   CommandContext,
   CommandHandlerResult,
   CommandRegistration,
 } from "../cli.js";
+import type { Diagnostic } from "../core/diagnostics.js";
+import { parseApprovals } from "../core/parsers/approvals.js";
+import { parseBacklog } from "../core/parsers/backlog.js";
+import { type ParsedPlan, parseActivePlan } from "../core/parsers/plan.js";
+import { computePlanApprovalHash } from "../core/plan-hash.js";
+import { approvePlan, type WorkflowSnapshot } from "../core/state-machine.js";
 import {
   APPROVALS_PATH,
   BACKLOG_PATH,
-  CONFIG_PATH,
-  LOCK_PATH,
-  PLAN_PATH,
   backlogTextForCore,
+  CONFIG_PATH,
   extractSectionText,
   installationFailure,
+  LOCK_PATH,
   openPlanSession,
+  PLAN_PATH,
+  type PlanRuntimeOptions,
   parsePlanArgs,
   planDiagnostic,
   releaseFailure,
   requirePlanConfirmation,
   runPlanTransaction,
   sessionRelease,
-  type PlanRuntimeOptions,
 } from "./plan-common.js";
 
 const COMMAND = "plan approve";
@@ -97,7 +97,7 @@ function approvalMessage(
 ): string {
   const lines = [
     "Dōgent plan approve",
-    `Task: ${data.taskId}${description === "" ? "" : ` — ${description}`}`,
+    `Task: ${data.taskId}${description === "" ? "" : ` - ${description}`}`,
     `CWD: ${context.cwd}`,
     `Project root: ${context.project.root}`,
     `Goal: ${data.summary.goal}`,

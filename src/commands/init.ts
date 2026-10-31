@@ -6,19 +6,18 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { usageDiagnostic } from "../cli/response.js";
 import type {
   CommandContext,
   CommandHandlerResult,
   CommandRegistration,
 } from "../cli.js";
-import { usageDiagnostic } from "../cli/response.js";
 import {
-  sortDiagnostics,
   type Diagnostic,
   type DiagnosticCategory,
   type DiagnosticSeverity,
+  sortDiagnostics,
 } from "../core/diagnostics.js";
-import { normalizeProjectPath } from "../core/paths.js";
 import { parseBacklog } from "../core/parsers/backlog.js";
 import type { ConfigTarget } from "../core/parsers/config.js";
 import type {
@@ -31,31 +30,32 @@ import {
   classifyOpenCodeConfig,
 } from "../core/parsers/opencode-config.js";
 import { parseRoadmap } from "../core/parsers/roadmap.js";
+import { normalizeProjectPath } from "../core/paths.js";
 import { CANONICAL_EMPTY_APPROVALS } from "../core/serializers/approvals.js";
 import { serializeLock } from "../core/serializers/lock.js";
 import {
+  type FsResult,
   readFileSafe,
   resolveContainedPath,
-  type FsResult,
 } from "../io/fs-safe.js";
+import {
+  acquireCliLock,
+  type CliLockHandle,
+  inspectCliLock,
+  releaseCliLock,
+} from "../io/lock.js";
 import {
   canonicalTextHash,
   createDefaultAssetProvider,
   EXPECTED_OPENCODE_ASSETS,
   normalizeTemplate,
-  packageRootFrom,
-  readPackageVersion,
-  validateProviderAssets,
   type PackageAsset,
   type PackageAssetProvider,
   type PackageTemplates,
+  packageRootFrom,
+  readPackageVersion,
+  validateProviderAssets,
 } from "../io/manifest.js";
-import {
-  acquireCliLock,
-  inspectCliLock,
-  releaseCliLock,
-  type CliLockHandle,
-} from "../io/lock.js";
 import {
   applyTransaction,
   inspectPendingTransactions,
@@ -470,7 +470,7 @@ const ROADMAP_OUTCOME = "Describe the concrete user or product outcome.";
 const ROADMAP_EXIT_CRITERION = "- An observable result that demonstrates the outcome.";
 
 function defaultRoadmap(stageId: string, title: string): string {
-  return `# Roadmap\n\n## ${stageId} — ${title}\nStatus: in-progress\nOutcome: ${ROADMAP_OUTCOME}\nExit criteria:\n${ROADMAP_EXIT_CRITERION}\n`;
+  return `# Roadmap\n\n## ${stageId} - ${title}\nStatus: in-progress\nOutcome: ${ROADMAP_OUTCOME}\nExit criteria:\n${ROADMAP_EXIT_CRITERION}\n`;
 }
 
 function starterBacklog(stage: string): string {
@@ -1096,7 +1096,7 @@ function humanSummary(data: InitData, installedNoop: boolean): string {
   }
   lines.push("Next actions:");
   for (const action of data.nextActions) {
-    lines.push(`- ${action.value} — ${action.purpose}`);
+    lines.push(`- ${action.value} - ${action.purpose}`);
   }
   return `${lines.join("\n")}\n`;
 }
