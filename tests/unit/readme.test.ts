@@ -8,19 +8,20 @@ const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const README = readFileSync(join(ROOT, "README.md"), "utf8");
 
 const REQUIRED_HEADINGS = [
-  "# Dōgent",
-  "## Responsibilities",
-  "## Workflow",
-  "## Install",
-  "## Quick start",
+  "# 道 Dōgent",
+  "## Why Dōgent",
+  "## The Principles of Dōgent",
+  "## How Dōgent Works",
+  "## What Makes Dōgent Different",
+  "## Core Capabilities",
+  "## Getting Started",
   "## Commands",
   "## Configuration",
   "## Project Skills",
-  "## Shared approvals",
-  "## Ownership, sync and upgrades",
-  "## Recovery and diagnostics",
-  "## OpenCode guardrails",
-  "## Limitations",
+  "## Shared Approvals",
+  "## Ownership, Sync, and Recovery",
+  "## OpenCode Guardrails",
+  "## Project Status and Limitations",
   "## License",
 ] as const;
 
