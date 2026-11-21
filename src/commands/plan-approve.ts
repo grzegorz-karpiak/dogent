@@ -97,7 +97,7 @@ function approvalMessage(
 ): string {
   const lines = [
     "Dōgent plan approve",
-    `Task: ${data.taskId}${description === "" ? "" : ` - ${description}`}`,
+    `Task: ${data.taskId}${description === "" ? "" : ` — ${description}`}`,
     `CWD: ${context.cwd}`,
     `Project root: ${context.project.root}`,
     `Goal: ${data.summary.goal}`,

@@ -24,10 +24,21 @@ const ALLOWED_DEPENDENCY_INPUT_PREFIXES = [
   "node_modules/jsonc-parser/",
 ];
 
+function isAllowedDependencyInput(input) {
+  if (ALLOWED_DEPENDENCY_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix))) {
+    return true;
+  }
+  // pnpm layout: node_modules/.pnpm/<name>@.../node_modules/<name>/...
+  return (
+    input.startsWith("node_modules/.pnpm/") &&
+    (input.includes("/node_modules/yaml/") || input.includes("/node_modules/jsonc-parser/"))
+  );
+}
+
 function isAllowedInput(input) {
   return (
     ALLOWED_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix)) ||
-    ALLOWED_DEPENDENCY_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix))
+    isAllowedDependencyInput(input)
   );
 }
 
@@ -100,6 +111,32 @@ function normalizeInput(input) {
   return input.split(sep).join("/");
 }
 
+function normalizeBundledPath(value) {
+  return value
+    .replace(/node_modules\/\.pnpm\/yaml@[^/]+\/node_modules\/yaml\//g, "node_modules/yaml/")
+    .replace(/node_modules\/\.pnpm\/jsonc-parser@[^/]+\/node_modules\/jsonc-parser\//g, "node_modules/jsonc-parser/");
+}
+
+function normalizeMetafile(metafile) {
+  const inputs = {};
+  for (const [key, value] of Object.entries(metafile.inputs ?? {})) {
+    inputs[normalizeBundledPath(key)] = value;
+  }
+  const outputs = {};
+  for (const [key, value] of Object.entries(metafile.outputs ?? {})) {
+    const normalizedOutput = { ...value };
+    if (value.inputs) {
+      const outInputs = {};
+      for (const [ik, iv] of Object.entries(value.inputs)) {
+        outInputs[normalizeBundledPath(ik)] = iv;
+      }
+      normalizedOutput.inputs = outInputs;
+    }
+    outputs[normalizeBundledPath(key)] = normalizedOutput;
+  }
+  return { ...metafile, inputs, outputs };
+}
+
 function validateMetafile(metafile) {
   const inputs = Object.keys(metafile.inputs ?? {});
   if (inputs.length === 0) fail("metafile contains no bundle inputs");
@@ -163,11 +200,15 @@ async function main() {
     fail(error instanceof Error ? error.message : String(error));
   }
 
-  validateMetafile(result.metafile);
+  const metafile = normalizeMetafile(result.metafile);
+  validateMetafile(metafile);
+
+  const bundle = normalizeBundledPath(readFileSync(outfile, "utf8"));
+  writeFileSync(outfile, bundle, "utf8");
 
   if (metafilePath !== null) {
     mkdirSync(dirname(metafilePath), { recursive: true });
-    writeFileSync(metafilePath, `${JSON.stringify(result.metafile, null, 2)}\n`, "utf8");
+    writeFileSync(metafilePath, `${JSON.stringify(metafile, null, 2)}\n`, "utf8");
   }
 }
 

@@ -470,7 +470,7 @@ const ROADMAP_OUTCOME = "Describe the concrete user or product outcome.";
 const ROADMAP_EXIT_CRITERION = "- An observable result that demonstrates the outcome.";
 
 function defaultRoadmap(stageId: string, title: string): string {
-  return `# Roadmap\n\n## ${stageId} - ${title}\nStatus: in-progress\nOutcome: ${ROADMAP_OUTCOME}\nExit criteria:\n${ROADMAP_EXIT_CRITERION}\n`;
+  return `# Roadmap\n\n## ${stageId} — ${title}\nStatus: in-progress\nOutcome: ${ROADMAP_OUTCOME}\nExit criteria:\n${ROADMAP_EXIT_CRITERION}\n`;
 }
 
 function starterBacklog(stage: string): string {

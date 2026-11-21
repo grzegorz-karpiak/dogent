@@ -26,10 +26,21 @@ const ALLOWED_DEPENDENCY_INPUT_PREFIXES = [
   "node_modules/jsonc-parser/",
 ];
 
+function isAllowedDependencyInput(input: string): boolean {
+  if (ALLOWED_DEPENDENCY_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix))) {
+    return true;
+  }
+  // pnpm layout: node_modules/.pnpm/<name>@.../node_modules/<name>/...
+  return (
+    input.startsWith("node_modules/.pnpm/") &&
+    (input.includes("/node_modules/yaml/") || input.includes("/node_modules/jsonc-parser/"))
+  );
+}
+
 function isAllowedInput(input: string): boolean {
   return (
     ALLOWED_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix)) ||
-    ALLOWED_DEPENDENCY_INPUT_PREFIXES.some((prefix) => input.startsWith(prefix))
+    isAllowedDependencyInput(input)
   );
 }
 const ALLOWED_EXTERNALS = new Set([
