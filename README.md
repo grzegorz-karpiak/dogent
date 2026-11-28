@@ -56,33 +56,33 @@ Run the task's declared verification command and assess the results against its 
 
 Dōgent organizes work around three workflow documents:
 
-- `docs/ROADMAP.md` - project direction: stages with outcomes and exit criteria.
-- `docs/BACKLOG.md` - queued work: ordered tasks, each with `Files:` and `Test:` fields.
-- `docs/PLAN.md` - the active task plan: context, goal, approach, acceptance criteria, scope, steps, verification, definition of done, assumptions, risks, and open questions.
+- `docs/ROADMAP.md` — project direction: stages with outcomes and exit criteria.
+- `docs/BACKLOG.md` — queued work: ordered tasks, each with `Files:` and `Test:` fields.
+- `docs/PLAN.md` — the active task plan: context, approach, acceptance criteria, scope, steps, verification, and related planning fields.
 
-The workflow loop:
+The workflow follows seven stages:
 
-1. **Understand the task and gather context.** Review the roadmap/backlog, inspect relevant code and constraints, and separate facts, assumptions, and unknowns.
-2. **Analyze alternatives and prepare the plan.** Define the next task’s approach, scope, acceptance criteria, and verification.
-3. **Validate the plan.** Ensure the plan is structurally complete and ready for review (unresolved blocking questions prevent approval).
-4. **Obtain human approval.** The human explicitly approves the exact task plan (`dogent plan approve <task-id>`). A changed plan requires a new approval.
-5. **Execute incrementally.** The executor works on the approved task in small, reviewable steps (`dogent plan start`, then execution). If requirements, scope, risks, or assumptions change, execution stops for reassessment and plan revision.
-6. **Test and review.** Checks are derived from acceptance criteria; results are reported with observed evidence.
-7. **Verify completion.** The declared verification command is run before closure (`dogent task done` re-runs verification).
-8. **Conduct human review and authorize closure.** The human reviews the diff/completion report before authorizing task closure.
-9. **Record decisions and advance.** Relevant decisions remain in project records; when a stage is complete, advance with `dogent stage next`.
+1. **Understand and gather context.** Understand the task, objectives, and constraints. Inspect relevant project context and distinguish facts, assumptions, and unknowns.
+2. **Analyze and prepare a plan.** Evaluate alternatives and define the scope, approach, acceptance criteria, and verification for the next task.
+3. **Validate and approve the plan.** Confirm the plan is complete and ready for review. The human gives explicit approval for the exact task and plan content through the Dōgent workflow.
+4. **Execute incrementally.** Implement the approved task in small, reviewable steps within the intended scope.
+5. **Test and verify.** Run the declared checks and evaluate observed results against the acceptance criteria.
+6. **Review and authorize completion.** The human reviews the result and authorizes task closure according to the workflow.
+7. **Record decisions and advance.** Preserve relevant decisions and move the project forward to the next task or stage.
 
-Some steps are human decisions (approval, review/closure authorization, blocker decisions), some are agent work (planning/execution), and some are Dōgent CLI checks (validation, approval matching, verification-before-close). Not every conceptual step is a separate automated runtime action.
+Some stages are agent work (analysis, planning, execution), some are human decisions (approval, review, closure authorization), and some are deterministic Dōgent CLI checks (validation, approval matching, verification before closure). Not every conceptual stage is a separate automated runtime action.
+
+For the detailed lifecycle and CLI behavior, see [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md).
 
 ## What Makes Dōgent Different
 
 ### Explicit approval
 
-Implementation does not proceed on an unreviewed plan. Dōgent records human approval for a specific task and plan content (hash-based). If the plan changes, the approval is no longer valid.
+Implementation does not proceed on an unreviewed plan. Dōgent records human approval for a specific task and plan content. If the plan changes, the approval is no longer valid.
 
 ### Bounded execution
 
-The planner and executor roles are separated. The planner prepares workflow documents; the executor works from the approved plan on project files. When the OpenCode integration is installed, Dōgent adds deny-only guardrails that restrict workflow-document/project-file edits by role and protect Dōgent-owned assets. If assumptions, scope, or requirements change, the workflow requires reassessment instead of silently continuing in a different direction.
+The planner and executor roles are separated. With the OpenCode integration, Dōgent adds deny-only guardrails that limit workflow-document and project-file edits by role and protect Dōgent-owned assets. When assumptions, scope, or requirements change, the workflow requires reassessment instead of silent drift.
 
 ### Verified completion
 
@@ -90,18 +90,34 @@ Task completion is tied to declared verification. `dogent task done` re-runs the
 
 ## Core Capabilities
 
-The current implementation includes:
+### Agent Workflow
 
-- **OpenCode (V2) workflow integration.** Two primary agents: `dogent-planner` (plans roadmap/backlog/plan) and `dogent-executor` (executes an approved plan).
-- **Slash commands for the workflow.** `/dogent-roadmap`, `/dogent-backlog`, `/dogent-plan`, `/dogent-execute`, and `/dogent-clarify`.
-- **Workflow document model.** A staged loop over `docs/ROADMAP.md`, `docs/BACKLOG.md`, and `docs/PLAN.md`, with task states `[ ]`, `[~]`, `[!]`, `[x]` (`[!]` is human-owned).
-- **Deterministic CLI workflow controls.** Commands for install/sync/check/diagnostics/status/recovery, plan approval lifecycle, task completion, and stage advancement (see [Commands](#commands)).
-- **Approval records.** `.dogent/approvals.json` stores task/plan-hash/timestamp approval state as shared project state; plan content changes invalidate approval.
-- **Ownership and safe reconciliation.** `dogent.lock.json` tracks Dōgent-managed files; `dogent sync` reconciles lock, disk state, and package assets; installed projects are not overwritten by `dogent init`.
-- **Transactional recovery.** State-changing commands use journaled transactions, durable backups under `.dogent/backups/`, and a CLI lock for cooperating Dōgent processes; `dogent recover` and `dogent doctor` support interrupted or inconsistent states.
-- **OpenCode deny-only guardrails (best-effort).** Role-based edit boundaries, protection for Dōgent-owned/config/lock/state/skill paths, optional approved-plan edit gate (`workflow.gate.enabled`), and optional sanitized audit log (`guard.auditLog`).
-- **Project-owned skills.** Project skills live in `.opencode/skills/<id>/SKILL.md` (IDs must not start with `dogent-`). Dōgent validates and preserves them; it does not claim ownership of them.
-- **Bundled curated Dōgent skills.** The package ships `dogent-*` skills for roadmap/backlog/planning/execution/clarification/testing/debugging/docs/MCP/browser/skill authoring workflows.
+- **OpenCode integration.** Two primary agents: `dogent-planner` for roadmap, backlog, and plan work, and `dogent-executor` for approved implementation work.
+- **Workflow commands.** OpenCode slash commands for roadmap, backlog, planning, execution, and clarification.
+- **Staged workflow documents.** A shared loop over `docs/ROADMAP.md`, `docs/BACKLOG.md`, and `docs/PLAN.md` with explicit task states.
+- **Incremental execution.** Approved tasks are implemented in small, reviewable steps with declared verification.
+
+### Human Control
+
+- **Explicit plan approval.** Implementation starts only from a human-approved plan.
+- **Approval tied to plan content.** Approval records are bound to the task and exact plan content; changed plans require new approval.
+- **Revision and reassessment.** Plans can be revised or discarded, and changed assumptions or scope require reassessment before continuing.
+- **Verification before closure.** `dogent task done` re-runs the declared verification command before closing a task.
+- **Human-reviewed completion.** The human reviews the result and authorizes closure.
+
+### Project Lifecycle and Reliability
+
+- **Safe installation and synchronization.** `dogent init` installs managed workflow assets, and `dogent sync` reconciles an installed project with the current package.
+- **Managed ownership tracking.** Dōgent tracks managed files and preserves local modifications as conflicts.
+- **Transactional recovery.** State-changing commands use journaled operations, durable backups, and a CLI lock for cooperating Dōgent processes.
+- **Diagnostics and status.** `dogent check`, `dogent doctor`, `dogent status`, and `dogent recover` support inspection and recovery.
+
+### OpenCode Integration and Skills
+
+- **Role-based guardrails.** The OpenCode plugin adds deny-only boundaries between planner and executor responsibilities.
+- **Curated Dōgent skills.** The package ships bundled `dogent-*` skills for common workflow and engineering tasks.
+- **Project-owned skills.** Projects can keep their own skills in `.opencode/skills/`; Dōgent validates and preserves them without claiming ownership.
+- **Configurable workflow controls.** Project configuration controls targets, workflow mode, gate behavior, verification timeout, and optional audit logging.
 
 ## Getting Started
 
@@ -125,15 +141,15 @@ npx --no-install dogent check
 npx --no-install dogent status
 ```
 
-`dogent init` installs the workflow into the current project (configuration, ownership lock, approvals file, managed blocks, and-when the OpenCode target is selected-agents, commands, skills, plugin, and plugin registration). Running it again on an installed project is a read-only no-op that reports drift.
+`dogent init` installs the workflow into the current project. When a project is already installed, it is a read-only no-op that reports drift.
 
 With OpenCode, continue with the slash commands:
 
-- `/dogent-roadmap` - refine the roadmap.
-- `/dogent-backlog` - queue the next tasks.
-- `/dogent-plan` - draft the plan for the queue-head task.
-- `/dogent-execute` - execute an approved plan.
-- `/dogent-clarify` - resolve ambiguity before deciding.
+- `/dogent-roadmap` — refine the roadmap.
+- `/dogent-backlog` — queue the next tasks.
+- `/dogent-plan` — draft the plan for the queue-head task.
+- `/dogent-execute` — execute an approved plan.
+- `/dogent-clarify` — resolve ambiguity before deciding.
 
 With the `agents-md` target only, ask your coding agent to review the managed `AGENTS.md` block, create or refine `docs/ROADMAP.md`, and populate `docs/BACKLOG.md`.
 
@@ -150,6 +166,8 @@ npx --no-install dogent sync
 
 ## Commands
 
+Common commands:
+
 | Command                          | Purpose                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------ |
 | `dogent init`                    | Install the workflow into a project; read-only no-op when already installed.   |
@@ -165,15 +183,15 @@ npx --no-install dogent sync
 | `dogent task done [<task-id>]`   | Re-run verification, close the task, and archive the plan.                     |
 | `dogent stage next [<stage-id>]` | Advance to the next stage when the current one is complete.                    |
 
-Global flags: `--cwd <dir>` changes the project-discovery start directory, `--json` emits one machine-readable JSON response on stdout, `--version` prints the package version, and `--help` prints usage.
+Global flags: `--cwd <dir>`, `--json`, `--version`, `--help`. Exit codes: `0` success, `1` workflow refusal, `2` usage/runtime error.
 
-Exit codes: `0` success, `1` blocked by a workflow refusal (the diagnostics explain why), `2` usage or runtime error. With `--json`, every command returns one compact JSON document whose status and exit code follow the same mapping.
+See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#cli-reference) for full command details.
 
 ## Configuration
 
-`dogent init` writes `dogent.config.json`. The target set is immutable for an installation: `check` reports a mismatch and `sync` refuses with `TARGET_SET_CHANGED_REINSTALL_REQUIRED`. Replace `opencode.jsonc` in the examples below if `init` selected a different OpenCode config path.
+`dogent init` writes `dogent.config.json`. The target set is immutable for an installation.
 
-Both targets (default profile):
+Default configuration (both targets):
 
 ```json
 {
@@ -190,72 +208,33 @@ Both targets (default profile):
 }
 ```
 
-OpenCode only:
+Use `agents.targets` to select `opencode`, `agents-md`, or both. Unknown keys are validation errors. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#configuration) for all configuration modes and rules.
 
-```json
-{
-	"version": 1,
-	"workflow": {
-		"mode": "staged",
-		"gate": { "enabled": true },
-		"verificationTimeoutMs": 600000
-	},
-	"agents": { "targets": ["opencode"] },
-	"opencode": { "config": "opencode.jsonc" },
-	"skills": { "preset": "curated" },
-	"guard": { "enabled": false, "auditLog": false }
-}
-```
+## Technical Details
 
-AGENTS.md only:
+Detailed technical behavior is documented in [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md):
 
-```json
-{
-	"version": 1,
-	"workflow": {
-		"mode": "staged",
-		"gate": { "enabled": false },
-		"verificationTimeoutMs": 600000
-	},
-	"agents": { "targets": ["agents-md"] },
-	"opencode": {},
-	"skills": { "preset": "curated" },
-	"guard": { "enabled": false, "auditLog": false }
-}
-```
+- [Workflow and task lifecycle](TECHNICAL_REFERENCE.md#workflow-and-task-lifecycle)
+- [CLI reference](TECHNICAL_REFERENCE.md#cli-reference)
+- [Configuration](TECHNICAL_REFERENCE.md#configuration)
+- [Shared approvals](TECHNICAL_REFERENCE.md#shared-approvals)
+- [Ownership, sync, and recovery](TECHNICAL_REFERENCE.md#ownership-sync-and-recovery)
+- [OpenCode guardrails](TECHNICAL_REFERENCE.md#opencode-guardrails)
+- [Project skills](TECHNICAL_REFERENCE.md#project-skills)
 
-With `agents-md` only there is no OpenCode plugin, skills, agents, or commands, and `opencode` must be `{}`. `workflow.gate.enabled` controls only the OpenCode plugin's approved-plan edit gate; `guard.enabled` and `guard.auditLog` control only the optional sanitized audit log. Unknown keys are validation errors, never silently ignored.
+## Documentation
 
-## Project Skills
-
-Project-owned skills live in `.opencode/skills/<id>/SKILL.md`. Their IDs must not begin with `dogent-`, which is reserved for official Dōgent skills. Project skills are user-owned: Dōgent validates them, preserves them byte-for-byte, and never adds them to the lock; `init` and `sync` never modify them, and both Dōgent agents are denied edits to them.
-
-## Shared Approvals
-
-`.dogent/approvals.json` is committed project state: every clone that receives the commit honors the same approval record. A record holds the task ID, the plan hash, and the approval timestamp. The plan hash detects a changed plan; it does not prove who approved it. Any process with sufficient filesystem access can rewrite a consistent record, so approvals are shared state, not authenticated identity.
-
-## Ownership, Sync, and Recovery
-
-`dogent.lock.json` records which files Dōgent created and their last known hashes. `dogent sync` reconciles three inputs-the lock, the bytes on disk, and the currently installed package-and updates unchanged managed files, reports local modifications as conflicts (with a backup under `--force`), restores missing owned files, and reports or prunes orphans.
-
-State-changing commands run in a journaled transaction with a CLI lock and durable backups under `.dogent/backups/`. If a command is interrupted, `dogent recover` rolls the transaction back or cleans it up, and `dogent doctor` explains what it found. The CLI lock serializes cooperating Dōgent CLI processes only; it does not block agents, editors, scripts, or MCP tools.
-
-## OpenCode Guardrails
-
-When the `opencode` target is installed, the Dōgent plugin adds a deny-only permission hook:
-
-- the planner agent edits workflow documents (`docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/PLAN.md`) and not ordinary project files;
-- the executor agent edits ordinary project files and not workflow documents;
-- both agents are denied edits to Dōgent-owned assets, configuration, lock and state paths, and to project skills;
-- with `workflow.gate.enabled`, an agent also needs a valid approved or in-progress plan before editing ordinary project files.
-
-The hook only ever adds a denial; it never allows what OpenCode would otherwise ask about or deny.
+- **Getting started:** [Getting Started](#getting-started)
+- **Workflow overview:** [How Dōgent Works](#how-dōgent-works)
+- **Commands and configuration:** [Commands](#commands) and [Configuration](#configuration)
+- **Technical reference:** [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md)
+- **Security and limitations:** [SECURITY.md](SECURITY.md)
 
 ## Project Status and Limitations
 
 Dōgent is pre-release and has no published version yet. It is a workflow validator and a best-effort guard, not a sandbox and not an authentication system.
 
-- v1 does not redact secrets from prompts, tool input or output, shell output, logs, or MCP messages.
+- Dōgent does not redact secrets from prompts, tool input or output, shell output, logs, or MCP messages.
 - Shell and process coverage is incomplete; commands run with the host user's authority.
 - MCP servers, custom tools, and independent subprocesses may bypass the hook.
 - Approvals are shared project state, not proof of identity, and the CLI lock serializes only cooperating processes.
