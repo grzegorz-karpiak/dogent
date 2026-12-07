@@ -27,21 +27,24 @@
     "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && npm run build:plugin",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build:test": "tsc -p tsconfig.test.json",
-    "test:unit": "node --test",
-    "test:integration": "npm run build:test && node --test dist-test/tests/integration",
+    "pretest:unit": "npm run build:test",
+    "test:unit": "node --test \"tests/*.test.mjs\" \"dist-test/tests/unit/**/*.test.js\"",
+    "test:integration": "npm run build:test && node --test \"tests/integration/*.test.mjs\" \"dist-test/tests/integration/**/*.test.js\"",
     "lint": "biome lint ."
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
-    "yaml": "2.8.2"
+    "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.3.11",
-    "@types/node": "22.19.3",
-    "esbuild": "0.27.2",
-    "typescript": "5.9.3"
+    "@biomejs/biome": "2.6.11",
+    "@opencode/plugin": "2.5.1",
+    "@types/node": "26.6.12",
+    "esbuild": "0.28.2",
+    "typescript": "7.1.2"
   }
 }
