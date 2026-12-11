@@ -1,6 +1,11 @@
-# 道 Dōgent
+<h1 align="center">
+  <img src="assets/logo.svg" width="88" alt="Dōgent — 道"><br>
+  Dōgent
+</h1>
 
-**The Way of the Agent.**
+<p align="center"><strong>The Way of the Agent</strong></p>
+
+---
 
 _A structured, human-guided workflow for AI coding agents._
 

@@ -17,6 +17,7 @@
     "assets/skills/**",
     "assets/opencode-plugin/**",
     "assets/templates/**",
+    "assets/logo.svg",
     "schema/**",
     "README.md",
     "CHANGELOG.md",
