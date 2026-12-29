@@ -260,18 +260,19 @@ test(
       const installedBin = join(
         toolDir,
         "node_modules",
+        "@grzegorz-karpiak",
         "dogent",
         "bin",
         "dogent.js",
       );
       assert.equal(existsSync(installedBin), true, "installed bin is missing");
       assert.equal(
-        existsSync(join(toolDir, "node_modules", "dogent", "dist", "cli.js")),
+        existsSync(join(toolDir, "node_modules", "@grzegorz-karpiak", "dogent", "dist", "cli.js")),
         true,
         "installed production CLI is missing",
       );
       assert.equal(
-        existsSync(join(toolDir, "node_modules", "dogent", "dist-test")),
+        existsSync(join(toolDir, "node_modules", "@grzegorz-karpiak", "dogent", "dist-test")),
         false,
         "packed install must not contain dist-test",
       );
