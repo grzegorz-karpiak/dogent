@@ -141,16 +141,16 @@ Task completion is tied to declared verification. `dogent task done` re-runs the
 ### Install
 
 ```bash
-npm install --save-dev @grzegorz-karpiak/dogent
-npx --no-install dogent --version
+pnpm add -D @grzegorz-karpiak/dogent
+pnpm exec dogent --version
 ```
 
 ### Initialize a project
 
 ```bash
-npx --no-install dogent init
-npx --no-install dogent check
-npx --no-install dogent status
+pnpm exec dogent init
+pnpm exec dogent check
+pnpm exec dogent status
 ```
 
 `dogent init` installs the workflow into the current project. When a project is already installed, it is a read-only no-op that reports drift.
@@ -170,8 +170,8 @@ With the `agents-md` target only, ask your coding agent to review the managed `A
 After a package upgrade:
 
 ```bash
-npm update @grzegorz-karpiak/dogent
-npx --no-install dogent sync
+pnpm update @grzegorz-karpiak/dogent
+pnpm exec dogent sync
 ```
 
 `dogent init` never overwrites an installed project; it reports drift and points to `check` and `sync`.

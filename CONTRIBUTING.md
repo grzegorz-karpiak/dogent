@@ -8,11 +8,12 @@ Thank you for wanting to contribute! This project welcomes improvements, bug fix
 2. **Create a branch** from `main` for your change
 3. **Run the development checks**:
    ```bash
-   npm run build
-   npm run typecheck
-   npm run lint
-   npm run test:unit
-   npm run test:integration
+   pnpm install
+   pnpm run build
+   pnpm run typecheck
+   pnpm run lint
+   pnpm run test:unit
+   pnpm run test:integration
    ```
 4. **Write clear commit messages** in Conventional Commits format:
    ```
