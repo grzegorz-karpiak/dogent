@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -71,11 +71,13 @@ function parseSingleJson(text) {
 }
 
 test("bin and compiled CLI expose version in human and JSON modes", () => {
+  const expectedVersion = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
   for (const script of [BIN, CLI]) {
     const human = run(script, ["--version"], process.cwd());
     assert.equal(human.status, 0);
     assert.equal(human.stderr, "");
-    assert.match(human.stdout, /^dogent \d+\.\d+\.\d+\n$/);
+    assert.match(human.stdout, /^dogent \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\n$/);
+    assert.equal(human.stdout, `dogent ${expectedVersion}\n`);
 
     const json = run(script, ["--version", "--json"], process.cwd());
     assert.equal(json.status, 0);
@@ -86,7 +88,7 @@ test("bin and compiled CLI expose version in human and JSON modes", () => {
       command: "cli",
       status: "ok",
       exitCode: 0,
-      data: { version: "0.0.0" },
+      data: { version: expectedVersion },
       diagnostics: [],
     });
   }
