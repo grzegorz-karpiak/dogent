@@ -408,7 +408,7 @@ function findPackageVersion(): string {
       const parsed = JSON.parse(
         readFileSync(join(directory, "package.json"), "utf8"),
       ) as { name?: unknown; version?: unknown };
-      if (parsed.name === "dogent" && typeof parsed.version === "string") {
+      if ((parsed.name === "dogent" || parsed.name === "@grzegorz-karpiak/dogent") && typeof parsed.version === "string") {
         return parsed.version;
       }
     } catch {

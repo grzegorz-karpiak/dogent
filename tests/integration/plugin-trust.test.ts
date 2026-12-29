@@ -30,7 +30,7 @@ const {
 } = await import(new URL("../../src/io/transaction.js", import.meta.url).href);
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const PACKAGE_VERSION = "0.0.0";
+const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version as string;
 
 function tempDir(prefix: string): string {
   return realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -44,7 +44,7 @@ function writeFile(path: string, content: string): void {
 function realAssetPackage(): string {
   const root = tempDir("dogent-plugin-trust-pkg-");
   cpSync(join(ROOT, "assets"), join(root, "assets"), { recursive: true });
-  writeFile(join(root, "package.json"), `${JSON.stringify({ name: "dogent", version: PACKAGE_VERSION, type: "module" })}\n`);
+  writeFile(join(root, "package.json"), `${JSON.stringify({ name: "@grzegorz-karpiak/dogent", version: PACKAGE_VERSION, type: "module" })}\n`);
   writeFile(join(root, "dist/opencode-plugin/index.js"), "export default function fixture() {}\n");
   return root;
 }

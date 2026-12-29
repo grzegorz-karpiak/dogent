@@ -17,7 +17,7 @@ const { createSyncCommand } = await import(
 );
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const PACKAGE_VERSION = "0.0.0";
+const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version as string;
 
 function tempDir(prefix: string): string {
   return realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -34,7 +34,7 @@ function realAssetPackage(): string {
   cpSync(join(ROOT, "assets"), join(root, "assets"), { recursive: true });
   write(
     join(root, "package.json"),
-    `${JSON.stringify({ name: "dogent", version: PACKAGE_VERSION, type: "module" })}\n`,
+    `${JSON.stringify({ name: "@grzegorz-karpiak/dogent", version: PACKAGE_VERSION, type: "module" })}\n`,
   );
   write(join(root, "dist/opencode-plugin/index.js"), "export default function fixture() {}\n");
   return root;

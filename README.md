@@ -1,11 +1,18 @@
-<h1 align="center">
-  <img src="assets/logo.svg" width="88" alt="Dōgent — 道"><br>
-  Dōgent
-</h1>
+# 道 Dōgent
+
+<p align="center">
+  <img src="assets/logo.svg" width="88" alt="Dōgent — 道">
+</p>
 
 <p align="center"><strong>The Way of the Agent</strong></p>
 
 ---
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-0.1.0--beta.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License">
+  <img src="https://img.shields.io/badge/node-%3E%3D22-brightgreen" alt="Node.js >= 22">
+</p>
 
 _A structured, human-guided workflow for AI coding agents._
 
@@ -19,7 +26,7 @@ Dōgent is a local, offline-by-default developer tool. OpenCode (V2) is the firs
 
 ## Why Dōgent
 
-Code generation is fast, but unstructured agent work can drift: context gets lost, plans stay implicit, decisions are made silently, and “done” becomes a claim instead of evidence.
+Code generation is fast, but unstructured agent work can drift: context gets lost, plans stay implicit, decisions are made silently, and "done" becomes a claim instead of evidence.
 
 Dōgent addresses this by organizing agent work around shared project documents, explicit human approval, and declared verification. The result is a workflow where direction, task scope, implementation intent, and completion evidence remain visible and reviewable.
 
@@ -91,7 +98,7 @@ The planner and executor roles are separated. With the OpenCode integration, Dō
 
 ### Verified completion
 
-Task completion is tied to declared verification. `dogent task done` re-runs the task’s verification command before closing the task and archiving the plan. A reported result is not treated as completion without that verification step.
+Task completion is tied to declared verification. `dogent task done` re-runs the task's verification command before closing the task and archiving the plan. A reported result is not treated as completion without that verification step.
 
 ## Core Capabilities
 
@@ -134,7 +141,7 @@ Task completion is tied to declared verification. `dogent task done` re-runs the
 ### Install
 
 ```bash
-npm install --save-dev dogent
+npm install --save-dev @grzegorz-karpiak/dogent
 npx --no-install dogent --version
 ```
 
@@ -163,7 +170,7 @@ With the `agents-md` target only, ask your coding agent to review the managed `A
 After a package upgrade:
 
 ```bash
-npm update dogent
+npm update @grzegorz-karpiak/dogent
 npx --no-install dogent sync
 ```
 
@@ -213,7 +220,57 @@ Default configuration (both targets):
 }
 ```
 
+OpenCode only:
+
+```json
+{
+	"version": 1,
+	"workflow": {
+		"mode": "staged",
+		"gate": { "enabled": true },
+		"verificationTimeoutMs": 600000
+	},
+	"agents": { "targets": ["opencode"] },
+	"opencode": { "config": "opencode.jsonc" },
+	"skills": { "preset": "curated" },
+	"guard": { "enabled": false, "auditLog": false }
+}
+```
+
+AGENTS.md only:
+
+```json
+{
+	"version": 1,
+	"workflow": {
+		"mode": "staged",
+		"gate": { "enabled": false },
+		"verificationTimeoutMs": 600000
+	},
+	"agents": { "targets": ["agents-md"] },
+	"opencode": {},
+	"skills": { "preset": "curated" },
+	"guard": { "enabled": false, "auditLog": false }
+}
+```
+
 Use `agents.targets` to select `opencode`, `agents-md`, or both. Unknown keys are validation errors. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#configuration) for all configuration modes and rules.
+
+## Shared Approvals
+
+`.dogent/approvals.json` is committed project state. Each approval record stores the task ID, plan hash, and approval timestamp. The hash detects a changed plan; it does not prove who approved it. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#shared-approvals).
+
+## Ownership, Sync, and Recovery
+
+`dogent.lock.json` tracks managed files and their hashes. `dogent sync` reconciles the lock, disk, and installed package, preserving local modifications as conflicts. State-changing commands use journaled transactions and durable backups; `dogent recover` and `dogent doctor` support recovery. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#ownership-sync-and-recovery).
+
+## OpenCode Guardrails
+
+When the `opencode` target is installed, the Dōgent plugin adds a deny-only permission hook: planner edits workflow docs only, executor edits project files only, and Dōgent-owned assets/project skills are protected. The hook never allows what OpenCode would otherwise deny. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#opencode-guardrails) and [SECURITY.md](SECURITY.md).
+
+## Project Skills
+
+Project-owned skills live in `.opencode/skills/<id>/SKILL.md`. IDs must not begin with `dogent-`. Dōgent validates and preserves project skills byte-for-byte and never adds them to the lock. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#project-skills).
 
 ## Technical Details
 
@@ -237,7 +294,7 @@ Detailed technical behavior is documented in [TECHNICAL_REFERENCE.md](TECHNICAL_
 
 ## Project Status and Limitations
 
-Dōgent is pre-release and has no published version yet. It is a workflow validator and a best-effort guard, not a sandbox and not an authentication system.
+Dōgent is in public beta (`0.1.0-beta.0`). It is a workflow validator and a best-effort guard, not a sandbox and not an authentication system.
 
 - Dōgent does not redact secrets from prompts, tool input or output, shell output, logs, or MCP messages.
 - Shell and process coverage is incomplete; commands run with the host user's authority.

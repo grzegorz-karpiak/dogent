@@ -7,7 +7,7 @@ const readJson = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"))
 const manifest = readJson("package.json");
 
 test("package manifest declares the publishable package baseline", () => {
-  assert.equal(manifest.name, "dogent");
+  assert.equal(manifest.name, "@grzegorz-karpiak/dogent");
   assert.equal(manifest.type, "module");
   assert.equal(manifest.engines?.node, ">=22");
   assert.equal(manifest.license, "Apache-2.0");

@@ -187,7 +187,7 @@ export function packageRootFrom(startDirectory: string): string | null {
         const parsed = JSON.parse(Buffer.from(manifest).toString("utf8")) as {
           name?: unknown;
         };
-        if (parsed.name === "dogent") return directory;
+        if (parsed.name === "dogent" || parsed.name === "@grzegorz-karpiak/dogent") return directory;
       } catch {
         // Keep searching upward.
       }
@@ -207,8 +207,9 @@ export function readPackageVersion(packageRoot: string): string | null {
       name?: unknown;
       version?: unknown;
     };
+    const validName = parsed.name === "dogent" || parsed.name === "@grzegorz-karpiak/dogent";
     if (
-      parsed.name !== "dogent" ||
+      !validName ||
       typeof parsed.version !== "string" ||
       parsed.version.length === 0
     ) {
