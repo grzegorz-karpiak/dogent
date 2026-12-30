@@ -18,6 +18,14 @@ _A structured, human-guided workflow for AI coding agents._
 
 Turn project goals into ordered tasks, approved plans and verified results - one deliberate step at a time.
 
+<p align="center">
+  <img
+    src="assets/dogent-workflow.png"
+    alt="Dōgent - human-guided AI coding workflow"
+    width="100%"
+  />
+</p>
+
 **Understand first. Plan deliberately. Approve explicitly. Execute methodically. Verify before completion.**
 
 AI coding agents can generate code, but effective software development also needs project context, deliberate planning, explicit decisions, and reliable verification. Dōgent provides a structured, human-guided workflow that keeps this work traceable from project direction to verified completion. The agent does the work. The human owns the decisions. Dōgent keeps the process on track.
@@ -275,11 +283,13 @@ Use `agents.targets` to select `opencode`, `agents-md`, or both. Unknown keys ar
 
 ## OpenCode Guardrails
 
-When the `opencode` target is installed, the Dōgent plugin adds a deny-only permission hook: planner edits workflow docs only, executor edits project files only, and Dōgent-owned assets/project skills are protected. The hook never allows what OpenCode would otherwise deny. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#opencode-guardrails) and [SECURITY.md](SECURITY.md).
+When the `opencode` target is installed, the Dōgent plugin adds a deny-only permission hook. Dōgent workflow/approval rules apply only to managed agents (`dogent-planner`, `dogent-executor`): planner edits workflow docs only, executor edits ordinary project files only (and needs an approved/in-progress plan when the gate is enabled). Native OpenCode agents keep base OpenCode permissions and receive no Dōgent workflow override or permission grant.
+
+Dōgent universal protection covers Dōgent-owned assets/state/config, generated and pack-managed assets, locks/approvals, managed config entries and protected ancestors. `AGENTS.md`, `.gitignore` and unowned Project Skills are user-owned surfaces outside that universal denylist; managed-agent instructions/frontmatter still restrict managed agents as configured. The hook never allows what OpenCode would otherwise deny. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#opencode-guardrails) and [SECURITY.md](SECURITY.md).
 
 ## Project Skills
 
-Project-owned skills live in `.opencode/skills/<id>/SKILL.md`. IDs must not begin with `dogent-`. Dōgent validates and preserves project skills byte-for-byte and never adds them to the lock. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#project-skills).
+Project-owned skills live in `.opencode/skills/<id>/SKILL.md`. IDs must not begin with `dogent-`. Dōgent validates and preserves project skills byte-for-byte and never adds them to the lock. Unowned Project Skills are user-owned surfaces (not universally denied by the Dōgent guard), while managed Dōgent agents remain restricted by their generated frontmatter/role rules. See [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#project-skills).
 
 ## Technical Details
 
