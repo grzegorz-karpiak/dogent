@@ -413,6 +413,24 @@ for (const { path, phrases } of PROMPT_INJECTION_CONTRACTS) {
   });
 }
 
+test("managed AGENTS.md block scopes workflow/approval rules to Dōgent-managed agents only (S6b)", () => {
+  const path = "assets/templates/agents-md-block.md";
+  const text = assetText(path).replace(/\s+/g, " ");
+  for (const phrase of [
+    "For Dōgent-managed agents (`dogent-planner`, `dogent-executor`) only:",
+    "Native OpenCode agents are not governed by Dōgent workflow or approval rules.",
+    "never approve or revise a plan yourself",
+    "Wait for the human to review and authorize closure before invoking `task done`",
+    "For all agents: human decisions and explicit approvals define intent and authorization.",
+    "For all agents: Never read, print or use secret or credential files or values",
+  ]) {
+    assert.ok(text.includes(phrase), `${path}: missing scoping phrase '${phrase}'`);
+  }
+  assert.ok(text.includes("docs/ROADMAP.md"), `${path}: missing workflow reference`);
+  assert.ok(text.includes("docs/BACKLOG.md"), `${path}: missing workflow reference`);
+  assert.ok(text.includes("docs/PLAN.md"), `${path}: missing workflow reference`);
+});
+
 test("agent and command IDs match the shared manifest", () => {
   assert.deepEqual([...AGENT_IDS], ["dogent-planner", "dogent-executor"]);
   assert.deepEqual([...COMMAND_IDS], [
