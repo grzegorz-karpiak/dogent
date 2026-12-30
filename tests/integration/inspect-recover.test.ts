@@ -76,13 +76,7 @@ const SKILL_IDS = [
   "dogent-debug-root-cause",
 ];
 const AGENT_IDS = ["dogent-planner", "dogent-executor"];
-const COMMAND_IDS = [
-  "dogent-roadmap",
-  "dogent-backlog",
-  "dogent-plan",
-  "dogent-execute",
-  "dogent-clarify",
-];
+const COMMAND_IDS: string[] = [];
 
 const NOW_MS = Date.parse("2026-12-20T10:00:00.000Z");
 const TEST_COMMAND =
@@ -758,7 +752,7 @@ test("status derives target-aware empty, queue-head and blocked actions for both
     assert.deepEqual(empty.response.data.archives, { count: 0 });
     if (profile.name === "opencode") {
       assert.equal(empty.response.data.nextAction.kind, "slash-command");
-      assert.equal(empty.response.data.nextAction.value, "/dogent-backlog");
+      assert.equal(empty.response.data.nextAction.value, "/dogent backlog");
     } else {
       assert.equal(empty.response.data.nextAction.kind, "instruction");
       assert.equal(
@@ -778,7 +772,7 @@ test("status derives target-aware empty, queue-head and blocked actions for both
     });
     if (profile.name === "opencode") {
       assert.equal(planned.response.data.nextAction.kind, "slash-command");
-      assert.equal(planned.response.data.nextAction.value, "/dogent-plan");
+      assert.equal(planned.response.data.nextAction.value, "/dogent plan");
     } else {
       assert.equal(planned.response.data.nextAction.kind, "instruction");
       assert.equal(
@@ -878,7 +872,7 @@ test("status reports draft, open-question, approved, in-progress and invalid pla
     status: "in-progress",
   });
   assert.equal(inProgress.response.data.nextAction.kind, "slash-command");
-  assert.equal(inProgress.response.data.nextAction.value, "/dogent-execute");
+  assert.equal(inProgress.response.data.nextAction.value, "/dogent execute");
 
   const { root: agentsRoot } = await initProject(
     "dogent-status-plans-agents-",

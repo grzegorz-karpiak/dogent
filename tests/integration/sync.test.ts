@@ -58,13 +58,7 @@ const SKILL_IDS = [
   "dogent-debug-root-cause",
 ];
 const AGENT_IDS = ["dogent-planner", "dogent-executor"];
-const COMMAND_IDS = [
-  "dogent-roadmap",
-  "dogent-backlog",
-  "dogent-plan",
-  "dogent-execute",
-  "dogent-clarify",
-];
+const COMMAND_IDS: string[] = [];
 
 const NOW_MS = Date.parse("2026-12-20T10:00:00.000Z");
 

@@ -28,13 +28,6 @@ export const SKILL_IDS = [
   "dogent-debug-root-cause",
 ] as const;
 export const AGENT_IDS = ["dogent-planner", "dogent-executor"] as const;
-export const COMMAND_IDS = [
-  "dogent-roadmap",
-  "dogent-backlog",
-  "dogent-plan",
-  "dogent-execute",
-  "dogent-clarify",
-] as const;
 
 export interface ExpectedAsset {
   path: string;
@@ -52,11 +45,6 @@ export const EXPECTED_OPENCODE_ASSETS: readonly ExpectedAsset[] = [
     path: `.opencode/agents/${id}.md`,
     kind: "agent" as const,
     source: `assets/agents/${id}.md`,
-  })),
-  ...COMMAND_IDS.map((id) => ({
-    path: `.opencode/commands/${id}.md`,
-    kind: "command" as const,
-    source: `assets/commands/${id}.md`,
   })),
   {
     path: ".opencode/dogent/plugin/package.json",

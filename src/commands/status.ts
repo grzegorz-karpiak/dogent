@@ -355,7 +355,7 @@ function runStatus(
     nextAction = opencode
       ? {
         kind: "slash-command",
-        value: "/dogent-backlog",
+        value: "/dogent backlog",
         purpose: "Populate the empty active-stage backlog.",
       }
       : {
@@ -375,7 +375,7 @@ function runStatus(
     nextAction = opencode
       ? {
         kind: "slash-command",
-        value: "/dogent-plan",
+        value: "/dogent plan",
         purpose: "Plan the queue-head task.",
       }
       : {
@@ -415,7 +415,7 @@ function runStatus(
     nextAction = opencode
       ? {
         kind: "slash-command",
-        value: "/dogent-execute",
+        value: "/dogent execute",
         purpose: "Execute the in-progress PLAN.",
       }
       : {
@@ -436,7 +436,7 @@ function runStatus(
       nextAction = opencode
         ? {
           kind: "slash-command",
-          value: "/dogent-backlog",
+          value: "/dogent backlog",
           purpose: "Add the next task to the active-stage backlog.",
         }
         : {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseYamlFrontmatter } from "../../../src/core/yaml-frontmatter.js";
-import { AGENT_IDS, COMMAND_IDS, SKILL_IDS } from "../../../src/io/manifest.js";
+import { AGENT_IDS, SKILL_IDS } from "../../../src/io/manifest.js";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -115,66 +115,9 @@ for (const expected of AGENT_EXPECTATIONS) {
   });
 }
 
-const COMMAND_EXPECTATIONS: Record<string, string[]> = {
-  "dogent-roadmap": [
-    "---",
-    'description: "Create or refine the project roadmap."',
-    "agent: dogent-planner",
-    "---",
-    "Use the `dogent-roadmap` skill. Treat the full request below as the human's intent; clarify decision-changing unknowns and update `docs/ROADMAP.md` only after the required discussion.",
-    "",
-    "Request: $ARGUMENTS",
-    "",
-  ],
-  "dogent-backlog": [
-    "---",
-    'description: "Create or refine the active stage backlog."',
-    "agent: dogent-planner",
-    "---",
-    "Use the `dogent-backlog` skill. Relate ordered tasks to the active ROADMAP outcome and follow the exact BACKLOG grammar.",
-    "",
-    "Request: $ARGUMENTS",
-    "",
-  ],
-  "dogent-plan": [
-    "---",
-    'description: "Prepare a plan for the next backlog task."',
-    "agent: dogent-planner",
-    "---",
-    "Use the `dogent-plan-task` skill. Prepare a structurally valid draft `docs/PLAN.md` for the requested task. Never approve it.",
-    "",
-    "Request: $ARGUMENTS",
-    "",
-  ],
-  "dogent-execute": [
-    "---",
-    'description: "Execute the approved active plan."',
-    "agent: dogent-executor",
-    "---",
-    "Use the `dogent-execute-plan` skill. Revalidate the approved active PLAN and execute only its approved scope. Present the required completion report and wait for human review; do not invoke `task done` autonomously.",
-    "",
-    "Request: $ARGUMENTS",
-    "",
-  ],
-  "dogent-clarify": [
-    "---",
-    'description: "Clarify blocking ambiguity and record accepted decisions."',
-    "---",
-    "Use the `dogent-clarify` skill when it is available with the current conversation and project context. If it is not available (including agents-md-only installations), stop and ask the human directly. Do not assume a fixed agent; the invoking agent must still obey its own role permissions.",
-    "",
-    "Request: $ARGUMENTS",
-    "",
-  ],
-};
-
-for (const id of COMMAND_IDS) {
-  test(`command ${id} is the exact normative template`, () => {
-    const path = `assets/commands/${id}.md`;
-    const expected = COMMAND_EXPECTATIONS[id];
-    assert.ok(expected !== undefined, `missing expectation for ${id}`);
-    assert.equal(assetText(path), expected.join("\n"));
-  });
-}
+test("no public /dogent-* slash-command assets remain (TUI /dogent is the single public entry point)", () => {
+  assert.equal(existsSync(join(ROOT, "assets/commands")), false, "assets/commands directory must be removed");
+});
 
 test("all 11 official skills exist with path-derived YAML frontmatter", () => {
   assert.equal(SKILL_IDS.length, 11);
@@ -485,13 +428,6 @@ test("managed AGENTS.md block scopes workflow/approval rules to Dōgent-managed 
   assert.ok(text.includes("docs/PLAN.md"), `${path}: missing workflow reference`);
 });
 
-test("agent and command IDs match the shared manifest", () => {
+test("agent IDs match the shared manifest", () => {
   assert.deepEqual([...AGENT_IDS], ["dogent-planner", "dogent-executor"]);
-  assert.deepEqual([...COMMAND_IDS], [
-    "dogent-roadmap",
-    "dogent-backlog",
-    "dogent-plan",
-    "dogent-execute",
-    "dogent-clarify",
-  ]);
 });

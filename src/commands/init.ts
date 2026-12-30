@@ -318,12 +318,12 @@ function nextActionsFor(targets: readonly ConfigTarget[]): InitNextAction[] {
       },
       {
         kind: "slash-command",
-        value: "/dogent-roadmap",
+        value: "/dogent roadmap",
         purpose: "Review or refine docs/ROADMAP.md.",
       },
       {
         kind: "slash-command",
-        value: "/dogent-backlog",
+        value: "/dogent backlog",
         purpose: "Review or populate the active stage backlog.",
       },
     ];

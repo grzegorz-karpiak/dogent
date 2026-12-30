@@ -172,13 +172,14 @@ pnpm exec dogent status
 
 `dogent init` installs the workflow into the current project. When a project is already installed, it is a read-only no-op that reports drift.
 
-With OpenCode, continue with the slash commands:
+With OpenCode, start OpenCode in the project and use the single `/dogent` command:
 
-- `/dogent-roadmap` — refine the roadmap.
-- `/dogent-backlog` — queue the next tasks.
-- `/dogent-plan` — draft the plan for the queue-head task.
-- `/dogent-execute` — execute an approved plan.
-- `/dogent-clarify` — resolve ambiguity before deciding.
+- `/dogent` - show state-aware next actions (read-only).
+- `/dogent status` - show workflow status.
+- `/dogent roadmap|backlog|plan|clarify|execute` — run the requested workflow action (routed to the right Dōgent agent).
+- `/dogent approve|start|done` - deterministic workflow transitions (confirmation required where applicable).
+
+Quickstart: `install/init -> start OpenCode -> /dogent`.
 
 With the `agents-md` target only, ask your coding agent to review the managed `AGENTS.md` block, create or refine `docs/ROADMAP.md`, and populate `docs/BACKLOG.md`.
 

@@ -25,6 +25,12 @@ If requirements, scope, risks, or assumptions change, revise the plan (`dogent p
 
 Task states in the backlog are `[ ]` pending, `[~]` in progress, `[!]` blocked (human-owned), and `[x]` done.
 
+## OpenCode TUI
+
+Quickstart: `install/init -> start OpenCode -> /dogent`.
+
+With the OpenCode target installed, `/dogent` is the single public TUI entry point. No-arg `/dogent` shows state-aware next actions (read-only). Supported actions: `help`, `status`, `roadmap`, `backlog`, `plan`, `clarify`, `execute`, `approve`, `start`, `done`. Planner/executor actions are routed safely; deterministic actions (`approve`, `start`, `done`) require explicit confirmation and do not mutate on cancel. CLI commands remain supported.
+
 ## CLI Reference
 
 | Command                          | Purpose                                                                        |

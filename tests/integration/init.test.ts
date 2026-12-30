@@ -63,13 +63,7 @@ const SKILL_IDS = [
   "dogent-debug-root-cause",
 ];
 const AGENT_IDS = ["dogent-planner", "dogent-executor"];
-const COMMAND_IDS = [
-  "dogent-roadmap",
-  "dogent-backlog",
-  "dogent-plan",
-  "dogent-execute",
-  "dogent-clarify",
-];
+const COMMAND_IDS: string[] = [];
 
 function tempDir(prefix: string): string {
   return realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -269,7 +263,7 @@ test("init default profile installs all OpenCode assets, plugin registration and
   assert.match(opencode, /"theme": "dark"/);
   assert.match(opencode, /"\.\/\.opencode\/dogent\/plugin"/);
   const lock = JSON.parse(readFileSync(join(root, "dogent.lock.json"), "utf8"));
-  assert.equal(lock.artifacts.length, 20);
+  assert.equal(lock.artifacts.length, 15);
   assert.deepEqual(lock.managedConfigEntries, [
     { path: "opencode.jsonc", kind: "plugin-registration", value: "./.opencode/dogent/plugin" },
   ]);
@@ -278,7 +272,7 @@ test("init default profile installs all OpenCode assets, plugin registration and
   assert.deepEqual(nextPrefixes, ["npx --no-install dogent check", "npx --no-install dogent status"]);
   assert.deepEqual(
     data.nextActions.slice(2).map((a: any) => a.value),
-    ["/dogent-roadmap", "/dogent-backlog"],
+    ["/dogent roadmap", "/dogent backlog"],
   );
 });
 
