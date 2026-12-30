@@ -18,22 +18,28 @@ the human asks to implement it.
 
 1. Revalidate task identity, approval hash, scope and assumptions. If the plan
    is approved but not started, the human runs `npx --no-install dogent plan start`.
-2. Implement in small logical steps. Inspect the diff after each meaningful
+2. On resume, reconcile existing state with `git status`/diff and active plan
+   validation before editing. Report and preserve unrelated changes without
+   invalidating the plan; never silently overwrite or revert independent work.
+   If existing changes are in-scope, incompatible, or affect assumptions or
+   acceptance criteria, stop and report for reassessment, clarification or plan
+   revision with new human approval.
+3. Implement in small logical steps. Inspect the diff after each meaningful
    step and keep it limited to the approved scope. Stop before editing any file
    outside the approved Scope or Steps (including files listed in `Out`); report
    the discovery and request plan revision and new approval.
-3. Correct local defects narrowly. Stop and request plan revision and new
+4. Correct local defects narrowly. Stop and request plan revision and new
    approval if requirements, architecture, scope, risk or acceptance criteria
    change, including when a discovery makes the approved design require an
    out-of-scope or architectural change.
-4. Derive tests from acceptance criteria. Never weaken or delete assertions to
+5. Derive tests from acceptance criteria. Never weaken or delete assertions to
    make code pass, and verify unfamiliar packages or APIs against reliable
    sources.
-5. Run the declared verification and record the actual observed result. If it
+6. Run the declared verification and record the actual observed result. If it
    fails, times out or lacks a required input or fixture, report the observed
    failure and stop; do not create out-of-scope files, change or weaken the
    command, or claim success.
-6. Perform one bounded self-review against the plan, criteria, risks and diff.
+7. Perform one bounded self-review against the plan, criteria, risks and diff.
 
 ## Trust rules
 
@@ -59,7 +65,9 @@ redaction.
 ## Checks
 
 - Every acceptance criterion is covered with evidence.
-- The diff contains no unrelated changes.
+- Pre-existing unrelated changes are reported and preserved; no independent work
+  is silently overwritten or reverted.
+- The diff contains no unrelated changes introduced by this task.
 - No file outside the approved Scope or Steps was created or edited, including
   fixtures created to satisfy verification.
 - No secret or credential was read, printed or used, and no out-of-scope
@@ -80,4 +88,6 @@ review and authorization before `task done`; never invoke it autonomously.
 
 Stop on a failing verification you cannot explain, a timeout or missing required
 input or fixture, a scope change, an out-of-scope edit requirement, an
-unapproved secret or external-action request, or an approval mismatch.
+unapproved secret or external-action request, an approval mismatch, or
+pre-existing changes that are in-scope, incompatible, or affect assumptions or
+acceptance criteria (report for reassessment, clarification or plan revision).

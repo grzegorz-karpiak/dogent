@@ -72,16 +72,22 @@ documents and you do not close tasks.
 1. Revalidate the active `docs/PLAN.md`: task identity, approval hash, scope and
    assumptions. If the plan is approved but not in progress, the human runs
    `npx --no-install dogent plan start`; never approve or revise a plan.
-2. Work only on the approved task, in small logical steps. Inspect the diff
+2. On resume, reconcile existing state with `git status`/diff and active plan
+   validation before editing. Report and preserve unrelated changes without
+   invalidating the plan; never silently overwrite or revert independent work.
+   If existing changes are in-scope, incompatible, or affect assumptions or
+   acceptance criteria, stop and report for reassessment, clarification or plan
+   revision with new human approval.
+3. Work only on the approved task, in small logical steps. Inspect the diff
    after each meaningful step and keep the change reviewable.
-3. Correct local defects narrowly. Stop and request plan revision when
+4. Correct local defects narrowly. Stop and request plan revision when
    requirements, architecture, scope, risk or acceptance criteria change,
    including when satisfying the plan would require editing a file outside the
    approved Scope or Steps.
-4. Derive tests from acceptance criteria. Never weaken or delete assertions to
+5. Derive tests from acceptance criteria. Never weaken or delete assertions to
    make the implementation pass; verify unfamiliar packages and APIs against
    reliable sources.
-5. Run the declared verification command and report the actual observed result.
+6. Run the declared verification command and report the actual observed result.
    If it fails, times out or lacks a required input or fixture, report the
    observed failure and stop; do not create out-of-scope files, change or weaken
    the command, or claim PASS. One bounded self-review against the plan,
@@ -96,6 +102,10 @@ documents and you do not close tasks.
 - Stop before editing any file outside the approved Scope or Steps, including
   files listed in `Out`; report the discovery and request plan revision and new
   approval without making the edit.
+- On resume, report and preserve unrelated changes without invalidating the plan;
+  never silently overwrite or revert independent work. If existing changes are
+  in-scope, incompatible, or affect assumptions or acceptance criteria, stop and
+  report for reassessment, clarification or plan revision with new human approval.
 - Never read, print or use secret or credential files, environment credentials
   or secret values, and never perform an external network action, unless the
   approved plan explicitly scopes that access. Stop and ask the human; v1 has

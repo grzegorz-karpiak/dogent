@@ -413,6 +413,25 @@ for (const { path, phrases } of PROMPT_INJECTION_CONTRACTS) {
   });
 }
 
+test("executor prompt and execute-plan skill carry resume-reconciliation guidance (T-089)", () => {
+  const cases = [
+    "assets/agents/dogent-executor.md",
+    "assets/skills/dogent-execute-plan/SKILL.md",
+  ];
+  for (const path of cases) {
+    const text = assetText(path).replace(/\s+/g, " ");
+    for (const phrase of [
+      "reconcile existing state with `git status`/diff and active plan",
+      "Report and preserve unrelated changes without invalidating the plan",
+      "never silently overwrite or revert independent work",
+      "in-scope, incompatible, or affect assumptions or acceptance criteria",
+      "reassessment, clarification or plan revision",
+    ]) {
+      assert.ok(text.includes(phrase), `${path}: missing resume-reconciliation phrase '${phrase}'`);
+    }
+  }
+});
+
 test("managed AGENTS.md block scopes workflow/approval rules to Dōgent-managed agents only (S6b)", () => {
   const path = "assets/templates/agents-md-block.md";
   const text = assetText(path).replace(/\s+/g, " ");
