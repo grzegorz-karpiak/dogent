@@ -1,5 +1,6 @@
 import { isPathWithin, normalizeProjectPath } from "../core/paths.js";
 import type { Lockfile } from "../core/parsers/lock.js";
+import type { PackLock } from "../core/parsers/pack-lock.js";
 
 export const PROTECTED_PATH_RULE_IDS = [
   "GUARD_INVALID_RESOURCE",
@@ -15,18 +16,19 @@ export const STATIC_PROTECTED_FILES = [
   "dogent.config.json",
   "dogent.lock.json",
   "dogent.pack-lock.json",
-  "AGENTS.md",
-  ".gitignore",
 ] as const;
 
 /** Directories whose full contents are always protected. */
 export const STATIC_PROTECTED_DIRECTORIES = [
   ".dogent",
   "docs/plans",
-  ".opencode/skills",
 ] as const;
 
+/** @deprecated Kept for compatibility; D-39 removed blanket skills-namespace denial. */
 export const SKILLS_NAMESPACE = ".opencode/skills";
+
+const USER_OWNED_LOCK_BLOCK_PATHS = new Set(["AGENTS.md", ".gitignore"]);
+const WILDCARD_PATTERN = /[*?[\]{}]/;
 
 export interface ProtectedPathSet {
   /** Canonical project-relative protected file paths. */
@@ -39,23 +41,10 @@ export interface ProtectedPathClassification {
   /** True when the resource must be denied. */
   denied: boolean;
   ruleId: ProtectedPathRuleId | null;
-  /** The protected path that caused the denial, when one matched. */
+  /** The protected path that caused the denial, when applicable. */
   protectedPath: string | null;
+  /** Human-readable denial message. */
   message: string | null;
-}
-
-const WILDCARD_PATTERN = /[*?[\]{}]/;
-
-function allowed(): ProtectedPathClassification {
-  return { denied: false, ruleId: null, protectedPath: null, message: null };
-}
-
-function denied(
-  ruleId: ProtectedPathRuleId,
-  message: string,
-  protectedPath: string | null = null,
-): ProtectedPathClassification {
-  return { denied: true, ruleId, protectedPath, message };
 }
 
 function addNormalized(target: Set<string>, value: string): void {
@@ -64,17 +53,35 @@ function addNormalized(target: Set<string>, value: string): void {
 }
 
 /**
- * Builds the static plus lock-derived protected-write set shared by every
- * permission-controlled edit (spec §12.1). Pure: no filesystem access.
+ * Builds the canonical protected-path set from static paths plus lock-derived
+ * artifacts, managed blocks, managed config entries and pack-managed skills.
+ * User-owned AGENTS.md/.gitignore managed blocks are excluded per D-39.
  */
-export function buildProtectedPathSet(lock: Lockfile | null): ProtectedPathSet {
+export function buildProtectedPathSet(
+  lock: Lockfile | null,
+  packLock: PackLock | null = null,
+): ProtectedPathSet {
   const files = new Set<string>(STATIC_PROTECTED_FILES);
   const directories = new Set<string>(STATIC_PROTECTED_DIRECTORIES);
 
   if (lock !== null) {
     for (const artifact of lock.artifacts) addNormalized(files, artifact.path);
-    for (const block of lock.managedBlocks) addNormalized(files, block.path);
+    for (const block of lock.managedBlocks) {
+      const normalized = normalizeProjectPath(block.path);
+      if (!normalized.ok) continue;
+      if (USER_OWNED_LOCK_BLOCK_PATHS.has(normalized.path)) continue;
+      files.add(normalized.path);
+    }
     for (const entry of lock.managedConfigEntries) addNormalized(files, entry.path);
+  }
+
+  if (packLock !== null) {
+    for (const pack of packLock.packs) {
+      for (const skill of pack.skills) {
+        addNormalized(directories, skill.path);
+        for (const file of skill.files) addNormalized(files, file.path);
+      }
+    }
   }
 
   return {
@@ -83,74 +90,84 @@ export function buildProtectedPathSet(lock: Lockfile | null): ProtectedPathSet {
   };
 }
 
+function isAncestorOfProtected(normalized: string, protectedSet: ProtectedPathSet): string | null {
+  for (const file of protectedSet.files) {
+    if (isPathWithin(normalized, file)) return file;
+  }
+  for (const directory of protectedSet.directories) {
+    if (isPathWithin(normalized, directory)) return directory;
+  }
+  return null;
+}
+
 /**
- * Classifies one already project-relative raw resource against the protected
- * path set. Invalid, absolute, traversing or wildcard resources fail closed.
+ * Classifies a project-relative resource path against the protected-path set.
+ * Invalid or escaped paths fail closed.
  */
 export function classifyProtectedPath(
   resource: unknown,
-  set: ProtectedPathSet,
+  protectedSet: ProtectedPathSet,
 ): ProtectedPathClassification {
   if (typeof resource !== "string" || resource.length === 0) {
-    return denied(
-      "GUARD_INVALID_RESOURCE",
-      "Permission edit resource must be a non-empty project-relative path.",
-    );
+    return {
+      denied: true,
+      ruleId: "GUARD_INVALID_RESOURCE",
+      protectedPath: null,
+      message: "dogent: permission resource is invalid or outside the project root",
+    };
   }
   if (WILDCARD_PATTERN.test(resource)) {
-    return denied(
-      "GUARD_INVALID_RESOURCE",
-      `Permission edit resource '${resource}' contains ambiguous wildcard characters.`,
-    );
+    return {
+      denied: true,
+      ruleId: "GUARD_INVALID_RESOURCE",
+      protectedPath: null,
+      message: `dogent: permission resource '${resource}' is not a safe project-relative path`,
+    };
   }
 
   const normalized = normalizeProjectPath(resource);
   if (!normalized.ok) {
-    const codes = normalized.diagnostics.map((item) => item.code).join(", ");
-    return denied(
-      "GUARD_INVALID_RESOURCE",
-      `Permission edit resource '${resource}' is not a safe project-relative path (${codes}).`,
-    );
+    return {
+      denied: true,
+      ruleId: "GUARD_INVALID_RESOURCE",
+      protectedPath: null,
+      message: "dogent: permission resource is invalid or outside the project root",
+    };
   }
   const path = normalized.path;
 
-  if (isPathWithin(SKILLS_NAMESPACE, path)) {
-    return denied(
-      "GUARD_PROTECTED_SKILL_NAMESPACE",
-      `Permission edit to '${path}' is denied because all Project Skills are protected.`,
-      path,
-    );
-  }
-
-  for (const directory of set.directories) {
-    if (isPathWithin(directory, path)) {
-      return denied(
-        "GUARD_PROTECTED_PATH",
-        `Permission edit to '${path}' is denied because '${directory}' is protected.`,
-        path,
-      );
+  for (const directory of protectedSet.directories) {
+    if (path === directory || isPathWithin(directory, path)) {
+      return {
+        denied: true,
+        ruleId: "GUARD_PROTECTED_PATH",
+        protectedPath: directory,
+        message: `dogent: protected Dōgent path is denied for agent edits (${directory})`,
+      };
     }
   }
 
-  for (const file of set.files) {
+  for (const file of protectedSet.files) {
     if (path === file) {
-      return denied(
-        "GUARD_PROTECTED_PATH",
-        `Permission edit to '${path}' is denied because it is protected.`,
-        path,
-      );
+      return {
+        denied: true,
+        ruleId: "GUARD_PROTECTED_PATH",
+        protectedPath: file,
+        message: `dogent: protected Dōgent path is denied for agent edits (${file})`,
+      };
     }
   }
 
-  for (const protectedPath of [...set.files, ...set.directories]) {
-    if (isPathWithin(path, protectedPath)) {
-      return denied(
-        "GUARD_PROTECTED_ANCESTOR",
-        `Permission edit to '${path}' is denied because it could affect protected path '${protectedPath}'.`,
-        protectedPath,
-      );
-    }
+  const ancestorOf = isAncestorOfProtected(path, protectedSet);
+  if (ancestorOf !== null) {
+    return {
+      denied: true,
+      ruleId: "GUARD_PROTECTED_ANCESTOR",
+      protectedPath: ancestorOf,
+      message:
+        `dogent: project ancestor may affect protected Dōgent paths and is denied (${path})`,
+    };
   }
 
-  return allowed();
+  return { denied: false, ruleId: null, protectedPath: null, message: null };
 }

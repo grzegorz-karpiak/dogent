@@ -473,6 +473,38 @@ test("role, protected-path and plan-gate denials are applied with messages", () 
   assert.equal(stillRoleDenied.effect, "deny");
 });
 
+
+test("native agents pass through on workflow and ordinary files but unresolved identities fail closed", () => {
+  const root = createProject();
+  for (const resource of ["src/app.ts", "docs/ROADMAP.md", "docs/BACKLOG.md", "docs/PLAN.md"]) {
+    for (const agent of ["build", "plan", "custom-agent"]) {
+      const event = editEvent([resource], agent, "ask");
+      handlePermissionEvent(event, root);
+      assert.equal(event.effect, "ask", `${agent} ${resource}`);
+      assert.equal(event.message, undefined);
+    }
+  }
+
+  for (const agent of [null, "", "bad agent"]) {
+    for (const resource of ["src/app.ts", "docs/PLAN.md"]) {
+      const event = agent === null
+        ? { action: "edit", resources: [resource], effect: "allow" } as PermissionEvent
+        : editEvent([resource], agent as string, "allow");
+      handlePermissionEvent(event, root);
+      assert.equal(event.effect, "deny", `${String(agent)} ${resource}`);
+      assert.ok((event.message ?? "").includes("denied"));
+    }
+  }
+
+  const protectedNative = editEvent(["dogent.config.json"], "build", "allow");
+  handlePermissionEvent(protectedNative, root);
+  assert.equal(protectedNative.effect, "deny");
+  assert.match(protectedNative.message ?? "", /protected/i);
+
+  const protectedUnresolved = { action: "edit", resources: [".dogent/approvals.json"], effect: "allow" } as PermissionEvent;
+  handlePermissionEvent(protectedUnresolved, root);
+  assert.equal(protectedUnresolved.effect, "deny");
+});
 test("missing or broken workspaces deny edits but leave other actions untouched", () => {
   const missing = tempDir();
   const event = editEvent(["src/app.ts"]);

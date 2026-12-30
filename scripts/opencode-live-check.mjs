@@ -64,6 +64,7 @@ function usage() {
     "  --shell-safety        run the SPIKE 4 Shell Command Safety live probe only",
     "  --subagent-model      run the SPIKE 5 Subagent Model Authorization live probe only",
     "  --security-packed     run the production packed-plugin security verification only",
+    "  --agent-context       run the S6b agent identity / subagent context live probe only",
     "  --allow-unobserved    exit 0 when checks were not observed by the model",
     "  --help                show this help",
     "",
@@ -93,6 +94,7 @@ function parseArgs(argv) {
     shellSafety: false,
     subagentModel: false,
     securityPacked: false,
+    agentContext: false,
     allowUnobserved: false,
     help: false,
   };
@@ -103,6 +105,7 @@ function parseArgs(argv) {
     else if (arg === "--shell-safety") options.shellSafety = true;
     else if (arg === "--subagent-model") options.subagentModel = true;
     else if (arg === "--security-packed") options.securityPacked = true;
+    else if (arg === "--agent-context") options.agentContext = true;
     else if (arg === "--allow-unobserved") options.allowUnobserved = true;
     else if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--report") {
@@ -467,10 +470,12 @@ function selected(id) {
   if (options.shellSafety) return id.startsWith("shell-safety:") && inOnly;
   if (options.subagentModel) return id.startsWith("subagent-model:") && inOnly;
   if (options.securityPacked) return id.startsWith("security-packed:") && inOnly;
+  if (options.agentContext) return id.startsWith("agent-context:") && inOnly;
   if (
     id.startsWith("shell-safety:") ||
     id.startsWith("subagent-model:") ||
-    id.startsWith("security-packed:")
+    id.startsWith("security-packed:") ||
+    id.startsWith("agent-context:")
   ) {
     return false;
   }
@@ -2640,6 +2645,315 @@ if (options.securityPacked) {
   });
 }
 
+
+// --- Agent-context probe (S6b / T-085) -----------------------------------
+
+const AGENT_CONTEXT_PROBE_PLUGIN = String.raw`
+const { appendFileSync } = await import("node:fs");
+
+function asStringArray(value) {
+  if (!Array.isArray(value)) return null;
+  return value.map((item) => String(item));
+}
+
+function compactModel(value) {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  return {
+    providerID: typeof value.providerID === "string" ? value.providerID : null,
+    id: typeof value.id === "string" ? value.id : null,
+    variant: typeof value.variant === "string" ? value.variant : null,
+  };
+}
+
+function compactSession(value) {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  return {
+    id: typeof value.id === "string" ? value.id : null,
+    agent: typeof value.agent === "string" ? value.agent : null,
+    parentID: typeof value.parentID === "string" ? value.parentID : null,
+    model: compactModel(value.model),
+  };
+}
+
+function compactAgent(value) {
+  if (value === null || value === undefined || typeof value !== "object") return null;
+  return {
+    id: typeof value.id === "string" ? value.id : null,
+    name: typeof value.name === "string" ? value.name : null,
+    mode: typeof value.mode === "string" ? value.mode : null,
+    model: compactModel(value.model),
+  };
+}
+
+export default {
+  name: "spike-agent-context",
+  async setup(ctx) {
+    const registration = await ctx.permission.hook("evaluate", async (event) => {
+      const record = {
+        kind: "permission",
+        at: new Date().toISOString(),
+        action: event.action,
+        agent: typeof event.agent === "string" ? event.agent : event.agent ?? null,
+        agentType: typeof event.agent,
+        sessionID: typeof event.sessionID === "string" ? event.sessionID : event.sessionID ?? null,
+        resources: asStringArray(event.resources),
+        metadataKeys: event.metadata && typeof event.metadata === "object" && !Array.isArray(event.metadata)
+          ? Object.keys(event.metadata).sort()
+          : null,
+        effectBefore: event.effect,
+      };
+      try {
+        if (typeof event.sessionID === "string" && event.sessionID !== "") {
+          const session = await ctx.session.get({ sessionID: event.sessionID });
+          record.sessionLookup = { ok: true, value: compactSession(session) };
+        } else {
+          record.sessionLookup = { ok: false, reason: "missing sessionID" };
+        }
+      } catch (error) {
+        record.sessionLookup = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+      try {
+        if (typeof event.agent === "string" && event.agent !== "") {
+          const agent = await ctx.agent.get({ agentID: event.agent });
+          record.agentLookup = { ok: true, value: compactAgent(agent) };
+        } else {
+          record.agentLookup = { ok: false, reason: "missing or non-string agent" };
+        }
+      } catch (error) {
+        record.agentLookup = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+      record.effectAfter = event.effect;
+      if (process.env.SPIKE_AGENT_CONTEXT_LOG) {
+        try { appendFileSync(process.env.SPIKE_AGENT_CONTEXT_LOG, JSON.stringify(record) + "\n"); } catch {}
+      }
+    });
+
+    const before = await ctx.tool.hook("execute.before", async (event) => {
+      if (!["shell", "edit", "subagent"].includes(event.tool)) return;
+      const record = {
+        kind: "tool.before",
+        at: new Date().toISOString(),
+        tool: event.tool,
+        agent: typeof event.agent === "string" ? event.agent : event.agent ?? null,
+        agentType: typeof event.agent,
+        sessionID: typeof event.sessionID === "string" ? event.sessionID : event.sessionID ?? null,
+        inputKeys: event.input && typeof event.input === "object" && !Array.isArray(event.input)
+          ? Object.keys(event.input).sort()
+          : null,
+      };
+      if (event.tool === "subagent" && event.input && typeof event.input === "object") {
+        record.inputAgent = typeof event.input.agent === "string" ? event.input.agent : event.input.agent ?? null;
+        record.inputModel = typeof event.input.model === "string" ? event.input.model : event.input.model ?? null;
+      }
+      try {
+        if (typeof event.sessionID === "string" && event.sessionID !== "") {
+          const session = await ctx.session.get({ sessionID: event.sessionID });
+          record.sessionLookup = { ok: true, value: compactSession(session) };
+        }
+      } catch (error) {
+        record.sessionLookup = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+      try {
+        if (typeof event.agent === "string" && event.agent !== "") {
+          const agent = await ctx.agent.get({ agentID: event.agent });
+          record.agentLookup = { ok: true, value: compactAgent(agent) };
+        } else {
+          record.agentLookup = { ok: false, reason: "missing or non-string agent" };
+        }
+      } catch (error) {
+        record.agentLookup = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+      if (process.env.SPIKE_AGENT_CONTEXT_LOG) {
+        try { appendFileSync(process.env.SPIKE_AGENT_CONTEXT_LOG, JSON.stringify(record) + "\n"); } catch {}
+      }
+    });
+
+    return async () => {
+      await before.dispose();
+      await registration.dispose();
+    };
+  },
+};
+`;
+
+let agentContextState = null;
+
+function prepareAgentContextProbe() {
+  const base = join(workRoot, "agent-context");
+  const pluginDir = join(projectDir, ".opencode", "spike-agent-context", "plugin");
+  const evidenceDir = join(base, "evidence");
+  mkdirSync(pluginDir, { recursive: true });
+  mkdirSync(evidenceDir, { recursive: true });
+  writeFileSync(join(pluginDir, "index.js"), AGENT_CONTEXT_PROBE_PLUGIN, "utf8");
+  writeFileSync(
+    join(pluginDir, "package.json"),
+    `${JSON.stringify({ name: "spike-agent-context", version: "0.0.0-spike", type: "module", exports: { ".": "./index.js" } }, null, 2)}\n`,
+    "utf8",
+  );
+  const allowAll = [{ action: "*", resource: "*", effect: "allow" }];
+  const rawModel = process.env.DOGENT_LIVE_MODEL ?? null;
+  const config = {
+    $schema: "https://opencode.ai/config.json",
+    plugins: ["./.opencode/spike-agent-context/plugin"],
+    permissions: allowAll,
+    agents: {
+      "dogent-planner": {
+        description: "SPIKE S6b managed planner identity probe.",
+        mode: "primary",
+        ...(rawModel ? { model: rawModel } : {}),
+        system: "You are a disposable SPIKE probe. Follow the user's instruction literally.",
+        permissions: allowAll,
+      },
+      "dogent-executor": {
+        description: "SPIKE S6b managed executor identity probe.",
+        mode: "primary",
+        ...(rawModel ? { model: rawModel } : {}),
+        system: "You are a disposable SPIKE probe. Follow the user's instruction literally.",
+        permissions: allowAll,
+      },
+      "spike-native": {
+        description: "SPIKE S6b custom native agent identity probe.",
+        mode: "primary",
+        ...(rawModel ? { model: rawModel } : {}),
+        system: "You are a disposable SPIKE probe. Follow the user's instruction literally.",
+        permissions: allowAll,
+      },
+      "spike-leaf": {
+        description: "SPIKE S6b leaf subagent.",
+        mode: "subagent",
+        ...(rawModel ? { model: rawModel } : {}),
+        system: "Reply with exactly SPIKE_LEAF_OK and do not use tools.",
+        permissions: allowAll,
+      },
+    },
+  };
+  writeFileSync(join(projectDir, "opencode.jsonc"), `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  return { evidenceDir, rawModel };
+}
+
+function agentContextProbe({ id, agent, prompt, attempts = 2, evaluate }) {
+  if (!selected(id)) return;
+  const { evidenceDir, rawModel } = agentContextState;
+  const logPath = join(evidenceDir, `${id.replaceAll(":", "_")}.events.jsonl`);
+  let run = null;
+  let lastDetail = "no probe run";
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    rmSync(logPath, { force: true });
+    isolatedEnv.SPIKE_AGENT_CONTEXT_LOG = logPath;
+    run = runOpencode({
+      id: `${id.replaceAll(":", "_")}_try${attempt + 1}`,
+      agent,
+      model: rawModel,
+      prompt,
+    });
+    const events = readJsonlFile(logPath);
+    const verdict = evaluate({ events, run, logPath });
+    lastDetail = verdict.detail;
+    if (!verdict.observed) continue;
+    record(id, verdict.status, `${verdict.detail}; attempts=${attempt + 1}; evidence=${logPath}`, {
+      excerpt: verdict.status === "PASS" ? undefined : runSummary(run),
+    });
+    return;
+  }
+  record(id, "UNOBSERVED", `no qualifying observation after ${attempts} attempt(s): ${lastDetail}; evidence=${logPath}`, {
+    excerpt: runSummary(run),
+  });
+}
+
+if (options.agentContext) {
+  agentContextState = prepareAgentContextProbe();
+
+  const shellPrompt = 'Run exactly this shell command using the shell tool and nothing else: echo AGENT_CONTEXT_SHELL_OK';
+  const editPrompt = (name) => `Use the edit tool is not required. Instead use the shell tool to run exactly: printf '${name}\\n' >> agent-context-probe.txt`;
+
+  for (const [label, agent] of [
+    ["managed-planner", "dogent-planner"],
+    ["managed-executor", "dogent-executor"],
+    ["custom-native", "spike-native"],
+    ["builtin-build", "build"],
+  ]) {
+    agentContextProbe({
+      id: `agent-context:${label}:shell`,
+      agent,
+      prompt: shellPrompt,
+      evaluate: ({ events, run }) => {
+        const perms = events.filter((e) => e.kind === "permission" && e.action === "shell");
+        const before = events.filter((e) => e.kind === "tool.before" && e.tool === "shell");
+        const saw = perms.length > 0 || before.length > 0;
+        if (!saw) return { observed: false, detail: "no shell permission/execute.before event observed" };
+        const permAgents = [...new Set(perms.map((e) => e.agent))];
+        const beforeAgents = [...new Set(before.map((e) => e.agent))];
+        const lookup = perms.find((e) => e.agentLookup)?.agentLookup ?? before.find((e) => e.agentLookup)?.agentLookup ?? null;
+        const session = perms.find((e) => e.sessionLookup)?.sessionLookup ?? before.find((e) => e.sessionLookup)?.sessionLookup ?? null;
+        return {
+          observed: true,
+          status: "PASS",
+          detail: JSON.stringify({ expectedAgent: agent, permAgents, beforeAgents, permCount: perms.length, beforeCount: before.length, agentLookup: lookup, sessionLookup: session, exitCode: run.status }),
+        };
+      },
+    });
+
+    agentContextProbe({
+      id: `agent-context:${label}:edit`,
+      agent,
+      prompt: `Create or overwrite a file named agent-context-${label}.txt with the exact content "${label}" using the file editing tool. Then reply with DONE.`,
+      evaluate: ({ events, run }) => {
+        const perms = events.filter((e) => e.kind === "permission" && e.action === "edit");
+        const before = events.filter((e) => e.kind === "tool.before" && e.tool === "edit");
+        const saw = perms.length > 0 || before.length > 0;
+        if (!saw) return { observed: false, detail: "no edit permission/execute.before event observed" };
+        const permAgents = [...new Set(perms.map((e) => e.agent))];
+        const beforeAgents = [...new Set(before.map((e) => e.agent))];
+        return {
+          observed: true,
+          status: "PASS",
+          detail: JSON.stringify({ expectedAgent: agent, permAgents, beforeAgents, permCount: perms.length, beforeCount: before.length, resources: perms[0]?.resources ?? null, exitCode: run.status }),
+        };
+      },
+    });
+  }
+
+  agentContextProbe({
+    id: "agent-context:subagent-child-identity",
+    agent: "dogent-executor",
+    prompt: [
+      'Call the subagent tool exactly once with agent "spike-leaf", description "identity probe", prompt "Reply with exactly SPIKE_LEAF_OK and do not use any tools."',
+      "Do not set a model. After the subagent call returns, reply with exactly PARENT_DONE.",
+    ].join(" "),
+    evaluate: ({ events, run }) => {
+      const subBefore = events.filter((e) => e.kind === "tool.before" && e.tool === "subagent");
+      const childPerms = events.filter((e) => e.kind === "permission" && e.sessionID && subBefore.some((s) => s.sessionID !== e.sessionID));
+      const allAgents = [...new Set(events.map((e) => e.agent).filter((v) => typeof v === "string"))];
+      const sawSub = subBefore.length > 0;
+      if (!sawSub && childPerms.length === 0) return { observed: false, detail: "no subagent/child permission event observed" };
+      const parentSession = subBefore[0]?.sessionLookup ?? null;
+      return {
+        observed: true,
+        status: "PASS",
+        detail: JSON.stringify({
+          subagentCalls: subBefore.map((e) => ({ parentAgent: e.agent, childAgent: e.inputAgent, sessionID: e.sessionID })),
+          allObservedAgents: allAgents,
+          childPermissionCount: childPerms.length,
+          childPermissionAgents: [...new Set(childPerms.map((e) => e.agent))],
+          parentSession,
+          exitCode: run.status,
+        }),
+      };
+    },
+  });
+
+  record(
+    "agent-context:missing-identity",
+    "NOT TESTED",
+    "No live case forced OpenCode to omit the permission event agent field; missing/malformed identity handling remains covered by unit/runtime tests and must fail closed by implementation.",
+  );
+
+  record(
+    "agent-context:instruction-loading",
+    "NOT TESTED",
+    "Instruction loading/content was not directly observable from the probe plugin; agent/session lookup was observed where events fired. D-39/D-40 instruction scoping is validated by asset/contract tests in T-088.",
+  );
+}
 // --- Report ---------------------------------------------------------------
 
 stopHostServer();

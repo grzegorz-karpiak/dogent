@@ -195,6 +195,39 @@ test("SPIKE 4 and SPIKE 5 are recorded and every PASS row carries evidence", { s
   }
 });
 
+test("S6b agent-context SPIKE 6 is recorded and PASS rows carry evidence", { skip: DOCS_SKIP }, () => {
+  const SPIKE = documentText("docs/initial/SPIKE.md");
+  const text = section(SPIKE, "## L. S6b SPIKE 6");
+  assert.match(
+    text,
+    /Status: \*\*(?:PASS|PARTIAL|UNOBSERVED|NOT TESTED)\*\*/,
+    "SPIKE 6: missing status",
+  );
+  assert.match(text, /agent/i, "SPIKE 6: missing agent context");
+  assert.match(text, /subagent/i, "SPIKE 6: missing subagent context");
+  assert.match(text, /permission/i, "SPIKE 6: missing permission context");
+  const rows = text.split("\n").filter((line) => line.startsWith("|"));
+  for (const row of rows) {
+    if (!/\|\s*PASS\b/.test(row)) continue;
+    assert.ok(!/Not run/.test(row), `SPIKE 6: PASS without an observed result: ${row.trim()}`);
+    assert.ok(!/\|\s*none\s*\|/.test(row), `SPIKE 6: PASS without evidence: ${row.trim()}`);
+  }
+  for (const row of rows) {
+    if (!/\|\s*NOT TESTED\b/.test(row)) continue;
+    assert.ok(
+      !/\|\s*none\s*\|/.test(row),
+      `SPIKE 6: NOT TESTED without evidence/reason: ${row.trim()}`,
+    );
+  }
+  for (const row of rows) {
+    if (!/\|\s*UNOBSERVED\b/.test(row)) continue;
+    assert.ok(
+      !/\|\s*none\s*\|/.test(row),
+      `SPIKE 6: UNOBSERVED without evidence/reason: ${row.trim()}`,
+    );
+  }
+});
+
 test("SE-19…SE-25 are catalogued with honest outcomes", { skip: DOCS_SKIP }, () => {
   const EVALUATION = documentText("docs/initial/SKILL_EVALUATION.md");
   const ids = [

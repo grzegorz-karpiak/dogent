@@ -3,6 +3,7 @@ import {
   validateProject,
   type CoreValidationInput,
 } from "../core/validation.js";
+import { classifyAgentScope, MANAGED_AGENT_IDS } from "./agent-scope.js";
 import type { GuardCategory } from "./audit.js";
 import {
   buildProtectedPathSet,
@@ -32,10 +33,7 @@ export const WORKFLOW_DOCUMENT_PATHS = [
   "docs/PLAN.md",
 ] as const;
 
-export const GUARD_AGENTS = {
-  planner: "dogent-planner",
-  executor: "dogent-executor",
-} as const;
+export const GUARD_AGENTS = MANAGED_AGENT_IDS;
 
 export interface GuardDenyDecision {
   effect: "deny";
@@ -180,7 +178,7 @@ export function evaluatePermissionEvent(
     );
   }
 
-  const protectedSet = buildProtectedPathSet(lock);
+  const protectedSet = buildProtectedPathSet(lock, validation.packLock);
   for (const resource of normalized.resources) {
     const classification = classifyProtectedPath(resource, protectedSet);
     if (!classification.denied) continue;
@@ -203,11 +201,13 @@ export function evaluatePermissionEvent(
     );
   }
 
-  const agent = event.agent;
+  const scope = classifyAgentScope(event.agent);
+  if (scope === "native") return null;
+
   let hasOrdinaryFile = false;
   for (const resource of normalized.resources) {
     if (WORKFLOW_DOCUMENTS.has(resource)) {
-      if (agent !== GUARD_AGENTS.planner) {
+      if (scope !== "planner") {
         return deny(
           "GUARD_WORKFLOW_DOCUMENT_ROLE",
           "role-policy",
@@ -217,7 +217,7 @@ export function evaluatePermissionEvent(
       continue;
     }
 
-    if (agent !== GUARD_AGENTS.executor) {
+    if (scope !== "executor") {
       return deny(
         "GUARD_ORDINARY_FILE_ROLE",
         "role-policy",
@@ -227,7 +227,7 @@ export function evaluatePermissionEvent(
     hasOrdinaryFile = true;
   }
 
-  if (!config.workflow.gate.enabled || !hasOrdinaryFile) return null;
+  if (scope !== "executor" || !config.workflow.gate.enabled || !hasOrdinaryFile) return null;
 
   const workflow = validation.workflow;
   const approvedStatus =

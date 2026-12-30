@@ -272,8 +272,6 @@ test("exposes the closed guard rule list and workflow document paths", () => {
     "dogent.config.json",
     "dogent.lock.json",
     "dogent.pack-lock.json",
-    "AGENTS.md",
-    ".gitignore",
   ]);
 });
 
@@ -296,27 +294,29 @@ test("planner edits to workflow documents return no override even without a vali
   }
 });
 
-test("workflow documents deny executor, unknown and missing agent identities", () => {
+test("workflow documents deny executor and unresolved agent identities, but allow verified native agents", () => {
   const snapshot = makeSnapshot();
   for (const resource of WORKFLOW_DOCUMENT_PATHS) {
-    for (const agent of [
-      GUARD_AGENTS.executor,
-      "custom",
-      undefined,
-    ]) {
-      const decision = evaluatePermissionEvent(
-        editEvent([resource], agent),
-        snapshot,
-      );
+    for (const agent of [GUARD_AGENTS.executor, undefined, "", "bad agent", 42]) {
+      const event =
+        agent === undefined
+          ? { action: "edit", resources: [resource], effect: "allow" }
+          : editEvent([resource], agent);
+      const decision = evaluatePermissionEvent(event, snapshot);
       expectDeny(decision, "GUARD_WORKFLOW_DOCUMENT_ROLE");
       assert.equal(decision.category, "role-policy");
+    }
+
+    for (const agent of ["build", "plan", "custom-agent"]) {
+      const decision = evaluatePermissionEvent(editEvent([resource], agent), snapshot);
+      assert.equal(decision, null, `native agent ${agent} should not be overridden for ${resource}`);
     }
   }
 });
 
-test("ordinary files deny planner, unknown and missing agents", () => {
+test("ordinary files deny planner and unresolved identities, but allow verified native agents", () => {
   const snapshot = makeSnapshot();
-  for (const agent of [GUARD_AGENTS.planner, "custom", undefined]) {
+  for (const agent of [GUARD_AGENTS.planner, undefined, "", "bad agent", 42]) {
     const event =
       agent === undefined
         ? { action: "edit", resources: ["src/app.ts"], effect: "allow" }
@@ -325,6 +325,11 @@ test("ordinary files deny planner, unknown and missing agents", () => {
     expectDeny(decision, "GUARD_ORDINARY_FILE_ROLE");
     assert.equal(decision.category, "role-policy");
   }
+
+  for (const agent of ["build", "plan", "custom-agent"]) {
+    const decision = evaluatePermissionEvent(editEvent(["src/app.ts"], agent), snapshot);
+    assert.equal(decision, null, `native agent ${agent} should not be overridden`);
+  }
 });
 
 const PROTECTED_RESOURCES: Array<[string, string]> = [
@@ -332,12 +337,9 @@ const PROTECTED_RESOURCES: Array<[string, string]> = [
   [".dogent/transactions/journal.json", "GUARD_PROTECTED_PATH"],
   ["dogent.config.json", "GUARD_PROTECTED_PATH"],
   ["dogent.lock.json", "GUARD_PROTECTED_PATH"],
-  ["AGENTS.md", "GUARD_PROTECTED_PATH"],
-  [".gitignore", "GUARD_PROTECTED_PATH"],
+  ["dogent.pack-lock.json", "GUARD_PROTECTED_PATH"],
   ["docs/plans/T-001.md", "GUARD_PROTECTED_PATH"],
-  [".opencode/skills/dogent-roadmap/SKILL.md", "GUARD_PROTECTED_SKILL_NAMESPACE"],
-  [".opencode/skills/user-owned/SKILL.md", "GUARD_PROTECTED_SKILL_NAMESPACE"],
-  [".opencode/skills/user-owned/reference.md", "GUARD_PROTECTED_SKILL_NAMESPACE"],
+  [".opencode/skills/dogent-roadmap/SKILL.md", "GUARD_PROTECTED_PATH"],
   [".opencode/agents/dogent-planner.md", "GUARD_PROTECTED_PATH"],
   [".opencode/commands/dogent-sync.md", "GUARD_PROTECTED_PATH"],
   [".opencode/dogent/plugin/index.js", "GUARD_PROTECTED_PATH"],
@@ -354,6 +356,75 @@ for (const [resource, expectedRule] of PROTECTED_RESOURCES) {
     assert.equal(decision.category, "protected-path");
   });
 }
+
+test("user-owned AGENTS.md, .gitignore and unowned project skills are not universally protected (D-39)", () => {
+  const snapshot = makeSnapshot();
+  for (const resource of [
+    "AGENTS.md",
+    ".gitignore",
+    ".opencode/skills/user-owned/SKILL.md",
+    ".opencode/skills/user-owned/reference.md",
+  ]) {
+    const decision = evaluatePermissionEvent(editEvent([resource], GUARD_AGENTS.executor), snapshot);
+    assert.equal(decision, null, `executor ordinary-file role should allow ${resource}`);
+  }
+
+  for (const resource of ["AGENTS.md", ".gitignore", ".opencode/skills/user-owned/SKILL.md"]) {
+    expectDeny(
+      evaluatePermissionEvent(editEvent([resource], GUARD_AGENTS.planner), snapshot),
+      "GUARD_ORDINARY_FILE_ROLE",
+    );
+    assert.equal(
+      evaluatePermissionEvent(editEvent([resource], "build"), snapshot),
+      null,
+      `native agent should not be overridden for ${resource}`,
+    );
+    expectDeny(
+      evaluatePermissionEvent({ action: "edit", resources: [resource], effect: "allow" }, snapshot),
+      "GUARD_ORDINARY_FILE_ROLE",
+    );
+  }
+});
+
+test("pack-managed skills remain protected for every identity", () => {
+  const packLock = {
+    lockfileVersion: 1 as const,
+    packs: [
+      {
+        id: "acme",
+        manifestVersion: 1 as const,
+        version: "1.0.0",
+        source: { kind: "local" as const, locator: "/tmp/acme" },
+        manifestSha256: "b".repeat(64),
+        contentSha256: "d".repeat(64),
+        skills: [
+          {
+            name: "review",
+            id: "acme.review",
+            path: ".opencode/skills/acme.review",
+            files: [
+              { path: ".opencode/skills/acme.review/SKILL.md", sha256: "c".repeat(64) },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  const set = buildProtectedPathSet(null, packLock);
+  for (const resource of [
+    ".opencode/skills/acme.review/SKILL.md",
+    ".opencode/skills/acme.review/references/api.md",
+    ".opencode/skills/acme.review",
+  ]) {
+    const decision = classifyProtectedPath(resource, set);
+    assert.equal(decision.denied, true, resource);
+    assert.equal(decision.ruleId, "GUARD_PROTECTED_PATH");
+  }
+
+  // Unowned skill next to a pack-managed one is not protected by the pack set alone.
+  const unowned = classifyProtectedPath(".opencode/skills/user-owned/SKILL.md", set);
+  assert.equal(unowned.denied, false);
+});
 
 test("dynamic lock-derived paths are protected", () => {
   const snapshot = makeSnapshot();
@@ -484,8 +555,12 @@ test("gate disabled removes only the PLAN gate; role and protected paths remain"
     "GUARD_WORKFLOW_DOCUMENT_ROLE",
   );
   expectDeny(
-    evaluatePermissionEvent(editEvent(["src/app.ts"], "custom"), draft),
+    evaluatePermissionEvent(editEvent(["src/app.ts"], GUARD_AGENTS.planner), draft),
     "GUARD_ORDINARY_FILE_ROLE",
+  );
+  assert.equal(
+    evaluatePermissionEvent(editEvent(["src/app.ts"], "custom"), draft),
+    null,
   );
 });
 
@@ -670,9 +745,11 @@ test("does not mutate events or snapshots", () => {
 
 test("protected path set builder normalizes static and lock-derived entries", () => {
   const set = buildProtectedPathSet(null);
-  assert.ok(set.files.includes("AGENTS.md"));
+  assert.ok(set.files.includes("dogent.config.json"));
+  assert.ok(!set.files.includes("AGENTS.md"));
+  assert.ok(!set.files.includes(".gitignore"));
   assert.ok(set.directories.includes(".dogent"));
-  assert.ok(set.directories.includes(".opencode/skills"));
+  assert.ok(!set.directories.includes(".opencode/skills"));
   assert.ok(set.directories.includes("docs/plans"));
 
   const classification = classifyProtectedPath("src/app.ts", set);

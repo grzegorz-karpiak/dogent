@@ -103,6 +103,19 @@ test("pack boundaries: project skills preserved, core untouched, namespaced/disc
     const pset = buildProtectedPathSet(null);
     const packLockClass = classifyProtectedPath("dogent.pack-lock.json", pset);
     assert.equal(packLockClass.denied, true);
+
+    // D-39: user-owned surfaces are not universally protected by the guard set.
+    assert.equal(classifyProtectedPath("AGENTS.md", pset).denied, false);
+    assert.equal(classifyProtectedPath(".gitignore", pset).denied, false);
+    assert.equal(classifyProtectedPath(".opencode/skills/my-skill/SKILL.md", pset).denied, false);
+
+    // Pack-managed skills remain protected when the pack lock is known.
+    const packLock = JSON.parse(readFileSync(join(root, "dogent.pack-lock.json"), "utf8"));
+    const psetWithPack = buildProtectedPathSet(null, packLock);
+    assert.equal(classifyProtectedPath(".opencode/skills/backend-api-design/SKILL.md", psetWithPack).denied, true);
+    assert.equal(classifyProtectedPath(".opencode/skills/backend-api-design", psetWithPack).denied, true);
+    // Unowned project skill remains unprotected even when a pack-managed skill exists.
+    assert.equal(classifyProtectedPath(".opencode/skills/my-skill/SKILL.md", psetWithPack).denied, false);
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(src, { recursive: true, force: true });
