@@ -113,7 +113,7 @@ Task completion is tied to declared verification. `dogent task done` re-runs the
 ### Agent Workflow
 
 - **OpenCode integration.** Two primary agents: `dogent-planner` for roadmap, backlog, and plan work, and `dogent-executor` for approved implementation work.
-- **Workflow commands.** OpenCode slash commands for roadmap, backlog, planning, execution, and clarification.
+- **Workflow command.** A single OpenCode `/dogent` TUI command for status and guided workflow actions (roadmap, backlog, planning, clarification, execution, approval, and task completion).
 - **Staged workflow documents.** A shared loop over `docs/ROADMAP.md`, `docs/BACKLOG.md`, and `docs/PLAN.md` with explicit task states.
 - **Incremental execution.** Approved tasks are implemented in small, reviewable steps with declared verification.
 

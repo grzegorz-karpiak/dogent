@@ -36,7 +36,6 @@
     "bin/**",
     "dist/**",
     "assets/agents/**",
-    "assets/commands/**",
     "assets/skills/**",
     "assets/opencode-plugin/**",
     "assets/templates/**",

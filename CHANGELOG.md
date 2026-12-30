@@ -40,6 +40,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Roadmap and backlog management tools
 - Skill authoring and evaluation framework
 - Technical document co-authoring workflow
+- Single OpenCode `/dogent` TUI command for guided workflow actions (status/roadmap/backlog/plan/clarify/execute/approve/start/done) with deterministic routing and cancel-safe confirmations
+
+### Changed
+
+- Replaced legacy public `/dogent-*` OpenCode slash commands with the single `/dogent` TUI entry point; CLI commands remain unchanged
+
+### Fixed
+
+- Restored plugin build by decoupling TUI dispatch from CLI/command modules (bundle boundary)
 
 ## [Unreleased]
 
