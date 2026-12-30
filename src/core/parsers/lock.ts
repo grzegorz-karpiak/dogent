@@ -132,7 +132,10 @@ const ORPHAN_KEYS = [
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const PLUGIN_TARGET = ".opencode/dogent/plugin";
 const PLUGIN_MANIFEST_PATH = `${PLUGIN_TARGET}/package.json`;
-const PLUGIN_BUNDLE_PATH = `${PLUGIN_TARGET}/index.js`;
+const PLUGIN_BUNDLE_PATHS = new Set([
+  `${PLUGIN_TARGET}/index.js`,
+  `${PLUGIN_TARGET}/tui.js`,
+]);
 const ISO_TIMESTAMP_PATTERN =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(Z|([+-])(\d{2}):(\d{2}))$/;
 
@@ -262,7 +265,7 @@ function matchesKindPath(kind: LockArtifactKind, path: string): boolean {
     case "plugin-manifest":
       return path === PLUGIN_MANIFEST_PATH;
     case "plugin-bundle":
-      return path === PLUGIN_BUNDLE_PATH;
+      return PLUGIN_BUNDLE_PATHS.has(path);
   }
 }
 

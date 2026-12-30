@@ -37,6 +37,7 @@ function realAssetPackage(): string {
     `${JSON.stringify({ name: "@grzegorz-karpiak/dogent", version: PACKAGE_VERSION, type: "module" })}\n`,
   );
   write(join(root, "dist/opencode-plugin/index.js"), "export default function fixture() {}\n");
+  write(join(root, "dist/opencode-plugin/tui.js"), "export default function tuiFixture() {}\n");
   return root;
 }
 

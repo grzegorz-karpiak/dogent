@@ -124,10 +124,11 @@ function packageFixture(): string {
       name: "dogent-opencode-plugin",
       version: "0.0.0",
       type: "module",
-      exports: { ".": "./index.js" },
+      exports: { ".": "./index.js", "./tui": "./tui.js" },
     })}\n`,
   );
   write(join(root, "dist/opencode-plugin/index.js"), "export default function fixture() {}\n");
+  write(join(root, "dist/opencode-plugin/tui.js"), "export default function tuiFixture() {}\n");
   return root;
 }
 
@@ -253,7 +254,7 @@ test("init default profile installs all OpenCode assets, plugin registration and
   assert.match(opencode, /"theme": "dark"/);
   assert.match(opencode, /"\.\/\.opencode\/dogent\/plugin"/);
   const lock = JSON.parse(readFileSync(join(root, "dogent.lock.json"), "utf8"));
-  assert.equal(lock.artifacts.length, 15);
+  assert.equal(lock.artifacts.length, 16);
   assert.deepEqual(lock.managedConfigEntries, [
     { path: "opencode.jsonc", kind: "plugin-registration", value: "./.opencode/dogent/plugin" },
   ]);

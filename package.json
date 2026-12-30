@@ -40,6 +40,7 @@
     "assets/opencode-plugin/**",
     "assets/templates/**",
     "assets/logo.svg",
+    "assets/dogent-workflow.png",
     "README.md",
     "TECHNICAL_REFERENCE.md",
     "CHANGELOG.md",

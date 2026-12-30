@@ -46,6 +46,7 @@ function realAssetPackage(): string {
   cpSync(join(ROOT, "assets"), join(root, "assets"), { recursive: true });
   writeFile(join(root, "package.json"), `${JSON.stringify({ name: "@grzegorz-karpiak/dogent", version: PACKAGE_VERSION, type: "module" })}\n`);
   writeFile(join(root, "dist/opencode-plugin/index.js"), "export default function fixture() {}\n");
+  writeFile(join(root, "dist/opencode-plugin/tui.js"), "export default function tuiFixture() {}\n");
   return root;
 }
 

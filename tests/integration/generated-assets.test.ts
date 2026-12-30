@@ -38,6 +38,10 @@ function realAssetPackage(): string {
     join(root, "dist/opencode-plugin/index.js"),
     "export default function fixture() {}\n",
   );
+  write(
+    join(root, "dist/opencode-plugin/tui.js"),
+    "export default function tuiFixture() {}\n",
+  );
   return root;
 }
 
@@ -98,6 +102,7 @@ function expectedArtifactSources(): Map<string, string> {
     "assets/opencode-plugin/package.json",
   );
   sources.set(".opencode/dogent/plugin/index.js", "dist/opencode-plugin/index.js");
+  sources.set(".opencode/dogent/plugin/tui.js", "dist/opencode-plugin/tui.js");
   return sources;
 }
 
@@ -112,7 +117,7 @@ test("init installs the real asset set and records the exact manifest", async ()
   assert.equal(result.response.diagnostics.length, 0);
 
   const expected = expectedArtifactSources();
-  assert.equal(expected.size, 15);
+  assert.equal(expected.size, 16);
   for (const [destination, source] of expected) {
     assert.deepEqual(
       readFileSync(join(root, destination)),

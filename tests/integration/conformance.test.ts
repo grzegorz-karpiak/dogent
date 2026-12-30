@@ -293,13 +293,18 @@ function packageRoot(): string {
       name: "dogent-opencode-plugin",
       version: "1.0.0",
       type: "module",
-      exports: { ".": "./index.js" },
+      exports: { ".": "./index.js", "./tui": "./tui.js" },
     })}\n`,
   );
   write(
     root,
     "dist/opencode-plugin/index.js",
     "export default function fixture() {}\n",
+  );
+  write(
+    root,
+    "dist/opencode-plugin/tui.js",
+    "export default function tuiFixture() {}\n",
   );
   cachedPackageRoot = root;
   return root;

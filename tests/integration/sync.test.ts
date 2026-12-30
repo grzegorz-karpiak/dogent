@@ -129,12 +129,16 @@ function packageFixture(prefix: string, options: FixtureOptions = {}): string {
       name: "dogent-opencode-plugin",
       version,
       type: "module",
-      exports: { ".": "./index.js" },
+      exports: { ".": "./index.js", "./tui": "./tui.js" },
     })}\n`,
   );
   write(
     join(root, "dist/opencode-plugin/index.js"),
     `export default function fixture${suffix}() {}\n`,
+  );
+  write(
+    join(root, "dist/opencode-plugin/tui.js"),
+    `export default function tuiFixture${suffix}() {}\n`,
   );
   return root;
 }
