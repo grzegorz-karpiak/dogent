@@ -76,17 +76,17 @@ test("exactly one active specification revision is declared", { skip: DOCS_SKIP 
     1,
     `expected one Revision: line, got ${revisions.length}`,
   );
-  assert.match(revisions[0] ?? "", /^Revision: 7\.9\b/);
-  assert.match(SPEC.match(/^Status: .*$/m)?.[0] ?? "", /7\.9/);
-  assert.match(SPEC.match(/^Date: .*$/m)?.[0] ?? "", /^Date: 2026-12-21/);
+  assert.match(revisions[0] ?? "", /^Revision: 7\.10\b/);
+  assert.match(SPEC.match(/^Status: .*$/m)?.[0] ?? "", /7\.10/);
+  assert.match(SPEC.match(/^Date: .*$/m)?.[0] ?? "", /^Date: 2026-12-30/);
   const activeSpec =
     DOCS_README.split("\n").find((line) =>
       line.includes("docs/initial/IMPLEMENTATION_SPEC.md"),
     ) ?? "";
   assert.match(
     activeSpec,
-    /Revision 7\.9/,
-    "docs/README.md must point at Revision 7.9",
+    /Revision 7\.10/,
+    "docs/README.md must point at Revision 7.10",
   );
 });
 

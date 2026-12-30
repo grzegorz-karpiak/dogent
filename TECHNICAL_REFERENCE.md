@@ -146,12 +146,16 @@ The CLI lock serializes cooperating Dōgent CLI processes only. It does not bloc
 
 ## OpenCode Guardrails
 
-When the `opencode` target is installed, the Dōgent plugin adds a deny-only permission hook:
+When the `opencode` target is installed, the Dōgent plugin adds a deny-only permission hook.
 
-- the planner agent edits workflow documents (`docs/ROADMAP.md`, `docs/BACKLOG.md`, `docs/PLAN.md`) and not ordinary project files;
-- the executor agent edits ordinary project files and not workflow documents;
-- both agents are denied edits to Dōgent-owned assets, configuration, lock and state paths, and to project skills;
-- with `workflow.gate.enabled`, an agent also needs a valid approved or in-progress plan before editing ordinary project files.
+Agent scope:
+
+- Dōgent workflow/approval rules apply only to managed agents (`dogent-planner`, `dogent-executor`).
+- Native OpenCode agents keep base OpenCode permissions and receive no Dōgent workflow override or permission grant.
+- Subagent permission events are classified by the invoking child agent identity only; missing/malformed/unsafe identity fails closed.
+- Managed planner may edit workflow docs (`ROADMAP.md`, `BACKLOG.md`, `PLAN.md`) only when OpenCode base permission allows; managed executor may edit ordinary project files only when OpenCode base permission allows.
+- With `workflow.gate.enabled`, a managed executor also needs a valid approved or in-progress plan before editing ordinary project files.
+- Universal Dōgent protection covers Dōgent-owned assets/state/config, generated and pack-managed assets, locks/approvals, managed config entries and protected ancestors. `AGENTS.md`, `.gitignore` and unowned Project Skills are user-owned surfaces outside the universal denylist.
 
 The hook only ever adds a denial. It never allows what OpenCode would otherwise ask about or deny.
 
@@ -166,4 +170,4 @@ Rules:
 - IDs must not begin with `dogent-` (reserved for official Dōgent skills).
 - Project skills are user-owned: Dōgent validates them, preserves them byte-for-byte, and never adds them to the lock.
 - `dogent init` and `dogent sync` never modify project skills.
-- Both Dōgent agents are denied edits to project skills by the OpenCode guardrails.
+- Unowned Project Skills are outside the universal Dōgent denylist; managed Dōgent agents remain restricted by generated frontmatter/role rules.

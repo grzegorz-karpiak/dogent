@@ -29,6 +29,13 @@ authentication system. Its controls are layered and have different strengths:
   `deny` for the rules it recognizes; it never returns `allow` or `ask`, never
   turns `ask` into `allow`, and never weakens OpenCode's configured permissions.
   When no Dōgent rule matches, OpenCode's own permission decision applies.
+  Dōgent workflow/approval rules apply only to managed agents
+  (`dogent-planner`, `dogent-executor`); native OpenCode agents receive no
+  Dōgent workflow override or permission grant. Universal protection is limited
+  to Dōgent-owned assets/state/config, generated and pack-managed assets,
+  locks/approvals, managed config entries and protected ancestors; `AGENTS.md`,
+  `.gitignore` and unowned Project Skills are user-owned surfaces outside the
+  universal denylist.
 - **Human responsibility** — the human approves plans, reviews results and
   decides ambiguous or risky actions. Approval records are project state, not
   proof of identity.
@@ -53,7 +60,11 @@ authentication system. Its controls are layered and have different strengths:
 - **`external_directory` is not `shell`.** It is a separate permission action
   with separate resource semantics.
 - **Subagents may have independent permissions.** Coverage for delegation is
-  limited to what the verified hooks demonstrate.
+  limited to what the verified hooks demonstrate. For Dōgent agent scoping,
+  subagent permission events are classified by the invoking child agent identity
+  only; missing/malformed identity fails closed. Native OpenCode agents
+  are not restricted by Dōgent workflow rules, and Dōgent does not grant them
+  permissions.
 - **Model authorization is not spending control.** It constrains which
   provider/model/variant an intercepted delegation may use; it does not limit
   call count, concurrency, tokens or cost.
