@@ -1,13 +1,10 @@
-import { discoverCliProject } from "../cli.js";
-import { createPlanApproveCommand } from "../commands/plan-approve.js";
-import { createPlanStartCommand } from "../commands/plan-start.js";
-import { createTaskDoneCommand } from "../commands/task-done.js";
 import type { DogentAction } from "../core/dogent-dispatch.js";
 import { parseDogentCommand, responsibilityForAction } from "../core/dogent-dispatch.js";
 import { loadProjectSnapshot } from "../io/project-snapshot.js";
 import { resolveWorkspace } from "./workspace.js";
 import { validateProject } from "../core/validation.js";
 import { buildNoArgModel, type DogentDispatchState, resolveDispatchState } from "../core/dogent-dispatch.js";
+import { runDeterministicTuiAction } from "./tui-actions.js";
 
 const HELP_TEXT = [
   "Dōgent (/dogent)",
@@ -245,27 +242,7 @@ async function runDeterministicCommand(
   args: string[],
   cwd: string,
 ): Promise<{ ok: boolean; message: string }> {
-  const discovered = discoverCliProject(cwd);
-  if (!discovered.ok) {
-    return { ok: false, message: discovered.diagnostics.map((d) => d.message).join("; ") || "Project discovery failed." };
-  }
-  const registration =
-    command === "plan approve" ? createPlanApproveCommand() :
-    command === "plan start" ? createPlanStartCommand() :
-    createTaskDoneCommand();
-  const result = await registration.handler({
-    command,
-    args,
-    json: false,
-    cwd,
-    project: discovered.project,
-  });
-  if (result.status === "ok") {
-    const human = typeof result.human === "string" && result.human.trim() !== "" ? result.human.trim() : `${command} completed.`;
-    return { ok: true, message: human };
-  }
-  const diag = (result.diagnostics ?? []).map((d) => `${d.code}: ${d.message}`).join("; ");
-  return { ok: false, message: diag || `${command} failed.` };
+  return runDeterministicTuiAction(command, args, cwd);
 }
 
 function onboardingMessage(reason: string): string {
@@ -352,7 +329,7 @@ export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input
         options,
       });
       if (typeof selected !== "string" || selected.trim() === "" || selected === "__close__") {
-        ctx.ui.toast.show({ title: "Dōgent", message: "Dōgent: cancelled (no decision, no mutation).", variant: "info" });
+        ctx.ui.toast.show({ title: "Dōgent", message: "Dōgent: cancelled (no decision, no mutation); cancelled (no mutation performed).", variant: "info" });
         return;
       }
       await dispatchSelectedAction(ctx, selected);
@@ -387,7 +364,7 @@ export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input
         : "Start the approved plan? This marks the plan in-progress (deterministic).";
     const confirmed = await ctx.ui.dialog.confirm({ title: "Dōgent confirmation", message: confirmMessage });
     if (confirmed !== true) {
-      ctx.ui.toast.show({ title: "Dōgent", message: `Dōgent: ${command} cancelled (no decision, no mutation).`, variant: "info" });
+      ctx.ui.toast.show({ title: "Dōgent", message: `Dōgent: ${command} cancelled (no decision, no mutation); cancelled (no mutation performed).`, variant: "info" });
       return;
     }
     const result = await runDeterministicCommand(command, args, rootPath);
