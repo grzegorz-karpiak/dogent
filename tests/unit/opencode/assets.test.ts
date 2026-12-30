@@ -4,7 +4,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseYamlFrontmatter } from "../../../src/core/yaml-frontmatter.js";
-import { AGENT_IDS, SKILL_IDS } from "../../../src/io/manifest.js";
+import { AGENT_IDS, EXPECTED_OPENCODE_ASSETS, SKILL_IDS } from "../../../src/io/manifest.js";
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 
@@ -430,4 +430,34 @@ test("managed AGENTS.md block scopes workflow/approval rules to Dōgent-managed 
 
 test("agent IDs match the shared manifest", () => {
   assert.deepEqual([...AGENT_IDS], ["dogent-planner", "dogent-executor"]);
+});
+
+test("expected OpenCode assets include the TUI plugin bundle", () => {
+  assert.deepEqual(EXPECTED_OPENCODE_ASSETS, [
+    ...SKILL_IDS.map((id) => ({
+      path: `.opencode/skills/${id}/SKILL.md`,
+      kind: "skill" as const,
+      source: `assets/skills/${id}/SKILL.md`,
+    })),
+    ...AGENT_IDS.map((id) => ({
+      path: `.opencode/agents/${id}.md`,
+      kind: "agent" as const,
+      source: `assets/agents/${id}.md`,
+    })),
+    {
+      path: ".opencode/dogent/plugin/package.json",
+      kind: "plugin-manifest",
+      source: "assets/opencode-plugin/package.json",
+    },
+    {
+      path: ".opencode/dogent/plugin/index.js",
+      kind: "plugin-bundle",
+      source: "dist/opencode-plugin/index.js",
+    },
+    {
+      path: ".opencode/dogent/plugin/tui.js",
+      kind: "plugin-bundle",
+      source: "dist/opencode-plugin/tui.js",
+    },
+  ]);
 });

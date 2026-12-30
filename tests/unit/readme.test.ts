@@ -136,6 +136,19 @@ test("README documents every required section", () => {
   }
 });
 
+test("README has a short top Quick start before Why Dōgent with minimum steps", () => {
+  const quick = README.indexOf("## Quick start\n");
+  const why = README.indexOf("## Why Dōgent\n");
+  assert.ok(quick !== -1, "README.md: missing ## Quick start heading");
+  assert.ok(why !== -1, "README.md: missing ## Why Dōgent heading");
+  assert.ok(quick < why, "README.md: Quick start must appear before Why Dōgent");
+  const section = README.slice(quick, why);
+  assert.match(section, /install/i, "README.md: Quick start must mention install");
+  assert.match(section, /dogent init/, "README.md: Quick start must mention dogent init");
+  assert.match(section, /OpenCode/, "README.md: Quick start must mention OpenCode");
+  assert.match(section, /\/dogent/, "README.md: Quick start must mention /dogent");
+});
+
 test("README lists every CLI command, global flag and the exit-code contract", () => {
   for (const command of CLI_COMMANDS) {
     assert.ok(

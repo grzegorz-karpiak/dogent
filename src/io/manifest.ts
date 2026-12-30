@@ -56,6 +56,11 @@ export const EXPECTED_OPENCODE_ASSETS: readonly ExpectedAsset[] = [
     kind: "plugin-bundle",
     source: "dist/opencode-plugin/index.js",
   },
+  {
+    path: ".opencode/dogent/plugin/tui.js",
+    kind: "plugin-bundle",
+    source: "dist/opencode-plugin/tui.js",
+  },
 ];
 
 export interface PackageAsset {
@@ -337,9 +342,9 @@ function expectedSourceFor(kind: LockArtifactKind, path: string): string | null 
       : null;
   }
   if (kind === "plugin-bundle") {
-    return path === ".opencode/dogent/plugin/index.js"
-      ? "dist/opencode-plugin/index.js"
-      : null;
+    if (path === ".opencode/dogent/plugin/index.js") return "dist/opencode-plugin/index.js";
+    if (path === ".opencode/dogent/plugin/tui.js") return "dist/opencode-plugin/tui.js";
+    return null;
   }
   if (kind === "skill") {
     const match = /^\.opencode\/skills\/([^/]+)\/SKILL\.md$/.exec(path);
@@ -498,6 +503,12 @@ export function createSyncAssetProvider(
         "dist/opencode-plugin/index.js",
       );
       if (pluginBundleFailure !== null) return pluginBundleFailure;
+      const tuiBundleFailure = addAsset(
+        ".opencode/dogent/plugin/tui.js",
+        "plugin-bundle",
+        "dist/opencode-plugin/tui.js",
+      );
+      if (tuiBundleFailure !== null) return tuiBundleFailure;
       return { ok: true, value: assets };
     },
   };

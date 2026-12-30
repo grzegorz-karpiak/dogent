@@ -32,6 +32,12 @@ AI coding agents can generate code, but effective software development also need
 
 Dōgent is a local, offline-by-default developer tool. OpenCode (V2) is the first full integration; the core workflow documents follow the public `AGENTS.md` standard. It requires Node.js 22 or newer and is licensed under Apache-2.0.
 
+## Quick start
+
+1. Install: `pnpm add -D @grzegorz-karpiak/dogent` (or `npm install -D @grzegorz-karpiak/dogent`)
+2. Initialize in your project: `pnpm exec dogent init` (or `npx --no-install dogent init`)
+3. Start OpenCode in the project and run `/dogent`
+
 ## Why Dōgent
 
 Code generation is fast, but unstructured agent work can drift: context gets lost, plans stay implicit, decisions are made silently, and "done" becomes a claim instead of evidence.
