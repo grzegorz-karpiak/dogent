@@ -63,7 +63,6 @@ const SKILL_IDS = [
   "dogent-debug-root-cause",
 ];
 const AGENT_IDS = ["dogent-planner", "dogent-executor"];
-const COMMAND_IDS: string[] = [];
 
 function tempDir(prefix: string): string {
   return realpathSync(mkdtempSync(join(tmpdir(), prefix)));
@@ -117,12 +116,6 @@ function packageFixture(): string {
     write(
       join(root, `assets/agents/${id}.md`),
       `---\ndescription: "Fixture ${id}."\nmode: primary\n---\nFixture body.\n`,
-    );
-  }
-  for (const id of COMMAND_IDS) {
-    write(
-      join(root, `assets/commands/${id}.md`),
-      `---\ndescription: "Fixture ${id}."\n---\nRequest: $ARGUMENTS\n`,
     );
   }
   write(
@@ -253,9 +246,6 @@ test("init default profile installs all OpenCode assets, plugin registration and
   }
   for (const id of AGENT_IDS) {
     assert.equal(lstatSync(join(root, `.opencode/agents/${id}.md`)).isFile(), true);
-  }
-  for (const id of COMMAND_IDS) {
-    assert.equal(lstatSync(join(root, `.opencode/commands/${id}.md`)).isFile(), true);
   }
   assert.deepEqual(snapshot(join(root, ".opencode/skills/payments-review")), userSkill);
   const opencode = readFileSync(join(root, "opencode.jsonc"), "utf8");

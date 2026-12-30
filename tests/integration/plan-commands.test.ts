@@ -74,7 +74,6 @@ const SKILL_IDS = [
   "dogent-debug-root-cause",
 ];
 const AGENT_IDS = ["dogent-planner", "dogent-executor"];
-const COMMAND_IDS: string[] = [];
 
 const NOW_MS = Date.parse("2026-12-20T10:00:00.000Z");
 const TEST_COMMAND =
@@ -152,13 +151,6 @@ function packageFixture(prefix: string): string {
       root,
       `assets/agents/${id}.md`,
       `---\ndescription: "Fixture ${id}."\nmode: primary\n---\nFixture body.\n`,
-    );
-  }
-  for (const id of COMMAND_IDS) {
-    write(
-      root,
-      `assets/commands/${id}.md`,
-      `---\ndescription: "Fixture ${id}."\n---\nRequest: $ARGUMENTS\n`,
     );
   }
   write(

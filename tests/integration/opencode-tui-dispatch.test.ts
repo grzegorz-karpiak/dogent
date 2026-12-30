@@ -171,3 +171,76 @@ test("initialized no-arg select choosing approve delegates and still requires co
   assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
   assert.ok(messages.some((m) => m.includes("cancelled (no decision, no mutation)")));
 });
+
+test("wrong known agent routes planner action to isolated session without switchAgent", async () => {
+  const root = createProject("draft");
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const calls: Array<{ name: string; input: any }> = [];
+  const messages: string[] = [];
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "dogent-executor",
+    sessionID: "ses_current",
+    client: {
+      session: {
+        switchAgent: async (input: any) => { calls.push({ name: "switchAgent", input }); },
+        prompt: async (input: any) => { calls.push({ name: "prompt", input }); },
+        create: async (input: any) => { calls.push({ name: "create", input }); return { id: "ses_isolated" }; },
+      },
+    },
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { throw new Error("confirm should not be called"); },
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "plan");
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+  assert.ok(!calls.some((c) => c.name === "switchAgent"));
+  assert.ok(calls.some((c) => c.name === "create" && c.input.agent === "dogent-planner"));
+  assert.ok(calls.some((c) => c.name === "prompt" && c.input.sessionID === "ses_isolated"));
+  assert.ok(messages.some((m) => m.includes("routed") && m.includes("/dogent plan")));
+});
+
+test("correct active agent dispatches to current session prompt without switchAgent", async () => {
+  const root = createProject("draft");
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const calls: Array<{ name: string; input: any }> = [];
+  const messages: string[] = [];
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "dogent-planner",
+    sessionID: "ses_current",
+    client: {
+      session: {
+        switchAgent: async (input: any) => { calls.push({ name: "switchAgent", input }); },
+        prompt: async (input: any) => { calls.push({ name: "prompt", input }); },
+        create: async (input: any) => { calls.push({ name: "create", input }); return { id: "ses_other" }; },
+      },
+    },
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { throw new Error("confirm should not be called"); },
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "plan");
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+  assert.ok(!calls.some((c) => c.name === "switchAgent"));
+  assert.deepEqual(calls, [{ name: "prompt", input: { sessionID: "ses_current", text: "/dogent plan" } }]);
+  assert.ok(messages.some((m) => m.includes("current dogent-planner session")));
+});
+
+test("docs present /dogent quickstart and no legacy /dogent-* public commands", async () => {
+  const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
+  const technical = readFileSync(join(process.cwd(), "TECHNICAL_REFERENCE.md"), "utf8");
+  assert.match(readme, /install\/init -> start OpenCode -> \/dogent/);
+  assert.match(technical, /install\/init -> start OpenCode -> \/dogent/);
+  assert.doesNotMatch(readme, /\/dogent-(roadmap|backlog|plan|execute|clarify)/);
+  assert.doesNotMatch(technical, /\/dogent-(roadmap|backlog|plan|execute|clarify)/);
+  // TUI section should direct to /dogent, not to npx as routine in-TUI workflow.
+  assert.match(readme, /start OpenCode in the project and use the single `\/dogent` command/);
+  assert.doesNotMatch(readme, /routine.*npx dogent/i);
+});

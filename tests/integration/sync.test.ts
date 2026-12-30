@@ -58,7 +58,6 @@ const SKILL_IDS = [
   "dogent-debug-root-cause",
 ];
 const AGENT_IDS = ["dogent-planner", "dogent-executor"];
-const COMMAND_IDS: string[] = [];
 
 const NOW_MS = Date.parse("2026-12-20T10:00:00.000Z");
 
@@ -122,12 +121,6 @@ function packageFixture(prefix: string, options: FixtureOptions = {}): string {
     write(
       join(root, `assets/agents/${id}.md`),
       `---\ndescription: "Fixture ${id}."\nmode: primary\n---\nFixture body${suffix}.\n`,
-    );
-  }
-  for (const id of COMMAND_IDS) {
-    write(
-      join(root, `assets/commands/${id}.md`),
-      `---\ndescription: "Fixture ${id}."\n---\nRequest: $ARGUMENTS${suffix}\n`,
     );
   }
   write(
@@ -255,10 +248,10 @@ test("sync cleanly updates managed artifacts, restores missing files and respect
   assert.equal((await runInit(root, pkg1)).exitCode, 0);
 
   const updatedPath = ".opencode/skills/dogent-roadmap/SKILL.md";
-  const alreadyPath = ".opencode/commands/dogent-roadmap.md";
+  const alreadyPath = ".opencode/agents/dogent-planner.md";
   const missingPath = ".opencode/agents/dogent-executor.md";
   const oldUpdatedBytes = readFileSync(join(root, updatedPath));
-  write(join(root, alreadyPath), readFileSync(join(pkg2, "assets/commands/dogent-roadmap.md")));
+  write(join(root, alreadyPath), readFileSync(join(pkg2, "assets/agents/dogent-planner.md")));
   rmSync(join(root, missingPath));
 
   const beforeDry = snapshot(root);

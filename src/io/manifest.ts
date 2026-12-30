@@ -473,17 +473,14 @@ export function createSyncAssetProvider(
           : null,
       );
       if (skillFailure !== null) return skillFailure;
-      for (const [dir, kind, target] of [
-        ["assets/agents", "agent", ".opencode/agents"],
-        ["assets/commands", "command", ".opencode/commands"],
-      ] as const) {
-        const failure = scanDirectory(dir, (name, isDirectory) => {
+      {
+        const failure = scanDirectory("assets/agents", (name, isDirectory) => {
           const match = /^([A-Za-z0-9._-]+)\.md$/.exec(name);
           return !isDirectory && match !== null
             ? {
-                path: `${target}/${match[1]}.md`,
-                kind,
-                source: `${dir}/${name}`,
+                path: `.opencode/agents/${match[1]}.md`,
+                kind: "agent" as const,
+                source: `assets/agents/${name}`,
               }
             : null;
         });

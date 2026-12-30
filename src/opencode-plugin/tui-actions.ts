@@ -78,7 +78,7 @@ function listArchives(root: string): { ok: true; archives: ArchiveEntry[] } | { 
   for (const name of names) {
     const rel = `${ARCHIVE_DIR}/${name}`;
     const child = join(resolved.value, name);
-    let info;
+    let info: ReturnType<typeof lstatSync>;
     try { info = lstatSync(child); } catch { continue; }
     if (info.isDirectory()) { archives.push({ kind: "directory", name }); continue; }
     if (!info.isFile()) continue;

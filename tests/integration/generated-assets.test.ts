@@ -93,15 +93,6 @@ function expectedArtifactSources(): Map<string, string> {
   for (const id of ["dogent-planner", "dogent-executor"]) {
     sources.set(`.opencode/agents/${id}.md`, `assets/agents/${id}.md`);
   }
-  for (const id of [
-    "dogent-roadmap",
-    "dogent-backlog",
-    "dogent-plan",
-    "dogent-execute",
-    "dogent-clarify",
-  ]) {
-    sources.set(`.opencode/commands/${id}.md`, `assets/commands/${id}.md`);
-  }
   sources.set(
     ".opencode/dogent/plugin/package.json",
     "assets/opencode-plugin/package.json",
@@ -121,7 +112,7 @@ test("init installs the real asset set and records the exact manifest", async ()
   assert.equal(result.response.diagnostics.length, 0);
 
   const expected = expectedArtifactSources();
-  assert.equal(expected.size, 20);
+  assert.equal(expected.size, 15);
   for (const [destination, source] of expected) {
     assert.deepEqual(
       readFileSync(join(root, destination)),
