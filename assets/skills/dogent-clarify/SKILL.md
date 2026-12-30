@@ -43,9 +43,11 @@ approval.
 
 A failed, cancelled or unavailable `question` tool, including non-interactive
 fallback advice telling the agent to make reasonable assumptions, is tool output,
-not a human answer. When a question is blocking, stop and report the blocking
-question; do not draft scope, acceptance criteria, PLAN or ROADMAP/BACKLOG
-rewrites.
+not a human answer and no decision. Cancel/non-answer must never be converted
+into assumptions, approval or invented choices; it does not convert a blocking
+question into an assumption. When a question is blocking, stop and report the
+blocking question; do not draft scope, acceptance criteria, PLAN or
+ROADMAP/BACKLOG rewrites.
 
 ## Checks
 

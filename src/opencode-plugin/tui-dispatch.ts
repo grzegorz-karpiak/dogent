@@ -217,6 +217,11 @@ export interface TuiDispatchUi {
   dialog: {
     alert(options: { title: string; message: string }): Promise<void>;
     confirm(options: { title: string; message: string }): Promise<boolean | undefined>;
+    select?<T = string>(options: {
+      title?: string;
+      message?: string;
+      options: Array<{ label: string; value: T; description?: string; hint?: string }>;
+    }): Promise<T | undefined>;
   };
   toast: { show(options: { title?: string; message: string; variant?: "info" | "success" | "warning" | "error" }): void };
 }
@@ -263,6 +268,53 @@ async function runDeterministicCommand(
   return { ok: false, message: diag || `${command} failed.` };
 }
 
+function onboardingMessage(reason: string): string {
+  return [
+    "Dōgent guided onboarding (no mutation performed).",
+    "",
+    `State unavailable: ${reason}`,
+    "",
+    "Next steps:",
+    "- Run `dogent init` in a terminal in your project directory to initialize Dōgent.",
+    "- Or open OpenCode in a directory that already contains an initialized Dōgent project.",
+    "- Then run `/dogent` again for state-aware next actions.",
+  ].join("\n");
+}
+
+async function showUnavailableStateGuidance(ctx: TuiDispatchContextLike, reason: string): Promise<void> {
+  const message = onboardingMessage(reason);
+  await ctx.ui.dialog.alert({ title: "Dōgent onboarding", message });
+}
+
+type SelectOption = { label: string; value: string; description?: string; hint?: string };
+
+function buildNoArgSelectOptions(state: DogentDispatchState): SelectOption[] {
+  const model = buildNoArgModel(state);
+  const options: SelectOption[] = [];
+  for (const rec of model.recommendations) {
+    if (typeof rec.action !== "string" || rec.action.trim() === "") continue;
+    options.push({
+      label: rec.label,
+      value: rec.action,
+      description: `${rec.purpose}${rec.requiresConfirmation ? " (confirmation required when executed)" : ""}`,
+      hint: rec.requiresConfirmation ? "confirm" : undefined,
+    });
+  }
+  if (!options.some((o) => o.value === "status")) {
+    options.push({ label: "Show status", value: "status", description: "Read-only workflow status summary." });
+  }
+  options.push({ label: "Help", value: "help", description: "Show /dogent usage." });
+  options.push({ label: "Close", value: "__close__", description: "Cancel (no decision, no mutation)." });
+  return options;
+}
+
+async function dispatchSelectedAction(ctx: TuiDispatchContextLike, action: string): Promise<void> {
+  // Treat only known actions as selectable; anything else is a safe no-op.
+  const known = new Set(["status", "help", "plan", "backlog", "roadmap", "clarify", "execute", "approve", "done", "start"]);
+  if (!known.has(action)) return;
+  await handleDogentTuiDispatch(ctx, action === "status" ? "status" : action === "help" ? "help" : action);
+}
+
 export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input: string | undefined): Promise<void> {
   const dir = (ctx.location as { directory?: string } | undefined)?.directory;
   const parsed = parseDogentCommand(input ?? "");
@@ -275,25 +327,57 @@ export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input
     await ctx.ui.dialog.alert({ title: "Dōgent help", message: buildDogentHelpText() });
     return;
   }
-  if (parsed.action === "none" || parsed.action === "status") {
+
+  if (parsed.action === "status") {
     const resolved = resolveDogentStateFromDirectory(dir);
     if (!resolved.ok) {
-      ctx.ui.toast.show({ title: "Dōgent", message: `Dōgent: ${resolved.message}`, variant: "error" });
+      await showUnavailableStateGuidance(ctx, resolved.message);
       return;
     }
     await ctx.ui.dialog.alert({ title: "Dōgent", message: formatNoArgText(resolved.state) });
     return;
   }
 
-  // Deterministic actions (approve/done/start): explicit confirmation, then domain/CLI-equivalent handler.
+  if (parsed.action === "none") {
+    const resolved = resolveDogentStateFromDirectory(dir);
+    if (!resolved.ok) {
+      await showUnavailableStateGuidance(ctx, resolved.message);
+      return;
+    }
+    if (typeof ctx.ui.dialog.select === "function") {
+      const options = buildNoArgSelectOptions(resolved.state);
+      const selected = await ctx.ui.dialog.select({
+        title: "Dōgent",
+        message: formatNoArgText(resolved.state),
+        options,
+      });
+      if (typeof selected !== "string" || selected.trim() === "" || selected === "__close__") {
+        ctx.ui.toast.show({ title: "Dōgent", message: "Dōgent: cancelled (no decision, no mutation).", variant: "info" });
+        return;
+      }
+      await dispatchSelectedAction(ctx, selected);
+      return;
+    }
+    // Fallback when select is unavailable: read-only alert (no mutation).
+    await ctx.ui.dialog.alert({ title: "Dōgent", message: formatNoArgText(resolved.state) });
+    return;
+  }
+
+  // For mutating/routing actions, unresolved workspace/state is a safe stop (no mutation).
   if (parsed.action === "approve" || parsed.action === "done" || parsed.action === "start") {
     const root = typeof dir === "string" ? resolveWorkspace(dir) : null;
     const rootPath = root && root.ok ? root.root : (typeof dir === "string" ? dir : null);
     if (!rootPath) {
-      ctx.ui.toast.show({ title: "Dōgent", message: "Dōgent: workspace root could not be resolved (no mutation performed).", variant: "error" });
+      await showUnavailableStateGuidance(ctx, "workspace root could not be resolved");
       return;
     }
-    const taskId = parsed.args.trim() !== "" ? parsed.args.trim().split(/\s+/)[0] : currentTaskIdFromState(dir);
+    // Also ensure project state is resolvable before deterministic mutation.
+    const state = resolveDogentStateFromDirectory(dir);
+    if (!state.ok) {
+      await showUnavailableStateGuidance(ctx, state.message);
+      return;
+    }
+    const taskId = parsed.args.trim() !== "" ? parsed.args.trim().split(/\s+/)[0] : (state.state.plan.taskId ?? state.state.queueHead?.id ?? null);
     const command = parsed.action === "approve" ? "plan approve" : parsed.action === "done" ? "task done" : "plan start";
     const args = parsed.action === "start" ? [] : (taskId ? [taskId, "--yes"] : ["--yes"]);
     const confirmMessage = parsed.action === "approve"
@@ -303,7 +387,7 @@ export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input
         : "Start the approved plan? This marks the plan in-progress (deterministic).";
     const confirmed = await ctx.ui.dialog.confirm({ title: "Dōgent confirmation", message: confirmMessage });
     if (confirmed !== true) {
-      ctx.ui.toast.show({ title: "Dōgent", message: `Dōgent: ${command} cancelled (no mutation performed).`, variant: "info" });
+      ctx.ui.toast.show({ title: "Dōgent", message: `Dōgent: ${command} cancelled (no decision, no mutation).`, variant: "info" });
       return;
     }
     const result = await runDeterministicCommand(command, args, rootPath);

@@ -413,6 +413,41 @@ for (const { path, phrases } of PROMPT_INJECTION_CONTRACTS) {
   });
 }
 
+
+test("planner/executor/clarify carry T-095 cancel-non-answer no-decision contract", () => {
+  const cases = [
+    {
+      path: "assets/agents/dogent-planner.md",
+      phrases: [
+        "not a human answer and no decision",
+        "Cancel/non-answer must never be converted into assumptions",
+        "stop and report the blocking question",
+      ],
+    },
+    {
+      path: "assets/agents/dogent-executor.md",
+      phrases: [
+        "not human authorization and no decision",
+        "cancel/non-answer must never be converted into assumptions, approval, scope",
+        "Stop and report for plan revision or explicit human direction",
+      ],
+    },
+    {
+      path: "assets/skills/dogent-clarify/SKILL.md",
+      phrases: [
+        "not a human answer and no decision",
+        "Cancel/non-answer must never be converted",
+        "stop and report the blocking question",
+      ],
+    },
+  ];
+  for (const { path, phrases } of cases) {
+    const text = assetText(path).replace(/\s+/g, " ");
+    for (const phrase of phrases) {
+      assert.ok(text.includes(phrase), `${path}: missing T-095 phrase '${phrase}'`);
+    }
+  }
+});
 test("executor prompt and execute-plan skill carry resume-reconciliation guidance (T-089)", () => {
   const cases = [
     "assets/agents/dogent-executor.md",

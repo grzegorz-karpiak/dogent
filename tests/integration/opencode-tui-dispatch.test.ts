@@ -86,3 +86,88 @@ test("approve confirmation runs deterministic adapter and mutates only after con
   assert.match(after, /Status:\s*approved/);
   assert.ok(messages.some((m) => m.toLowerCase().includes("approved") || m.includes("plan approve")));
 });
+
+test("unavailable/uninitialized state shows guided onboarding with no mutation", async () => {
+  const root = tempDir(); // no dogent project files
+  const messages: string[] = [];
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "unknown",
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { throw new Error("confirm should not be called"); },
+        select: async () => { throw new Error("select should not be called"); },
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "");
+  assert.ok(messages.some((m) => m.includes("guided onboarding") && m.includes("dogent init")));
+  assert.ok(!messages.some((m) => m.includes("toast:")));
+});
+
+test("initialized no-arg select cancel is no decision and no mutation", async () => {
+  const root = createProject("approved");
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const messages: string[] = [];
+  const calls: string[] = [];
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "unknown",
+    sessionID: "ses_1",
+    client: { session: { prompt: async () => { calls.push("prompt"); }, create: async () => { calls.push("create"); return { id: "x" }; }, switchAgent: async () => { calls.push("switch"); } } },
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { throw new Error("confirm should not be called"); },
+        select: async () => undefined,
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "");
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+  assert.deepEqual(calls, []);
+  assert.ok(messages.some((m) => m.includes("cancelled (no decision, no mutation)")));
+});
+
+test("initialized no-arg select delegates to chosen action (status) read-only", async () => {
+  const root = createProject("approved");
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const messages: string[] = [];
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "unknown",
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { throw new Error("confirm should not be called"); },
+        select: async () => "status",
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "");
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+  assert.ok(messages.some((m) => m.startsWith("alert:") && m.includes("Plan: approved")));
+});
+
+test("initialized no-arg select choosing approve delegates and still requires confirmation", async () => {
+  const root = createProject("draft");
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const messages: string[] = [];
+  let confirms = 0;
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "dogent-planner",
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { confirms += 1; return false; },
+        select: async () => "approve",
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "");
+  assert.equal(confirms, 1);
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+  assert.ok(messages.some((m) => m.includes("cancelled (no decision, no mutation)")));
+});
