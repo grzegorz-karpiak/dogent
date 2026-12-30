@@ -3,6 +3,7 @@
   "version": "0.1.0-beta.0",
   "type": "module",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./tui": "./tui.js"
   }
 }

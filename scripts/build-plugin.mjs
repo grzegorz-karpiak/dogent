@@ -5,9 +5,23 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DEFAULT_OUTFILE = join(ROOT, "dist/opencode-plugin/index.js");
-const ENTRY_POINT = "src/opencode-plugin/index.ts";
+const DEFAULT_OUTDIR = join(ROOT, "dist/opencode-plugin");
 const MANIFEST_PATH = "assets/opencode-plugin/package.json";
+
+const ENTRIES = [
+  {
+    name: "server",
+    entryPoint: "src/opencode-plugin/index.ts",
+    outfile: "index.js",
+    requiredExternal: "@opencode/plugin",
+  },
+  {
+    name: "tui",
+    entryPoint: "src/opencode-plugin/tui.ts",
+    outfile: "tui.js",
+    requiredExternal: null,
+  },
+];
 
 const ALLOWED_INPUT_PREFIXES = [
   "src/opencode-plugin/",
@@ -49,7 +63,9 @@ const BUILTINS = new Set([
 
 function isAllowedExternal(specifier) {
   return (
-    specifier === "@opencode/plugin" ||
+    specifier === "@opencode-ai/plugin" ||
+    specifier === "@opencode-ai/plugin/tui" ||
+    specifier.startsWith("@opencode/plugin") ||
     specifier === "effect" ||
     specifier.startsWith("effect/") ||
     specifier.startsWith("node:") ||
@@ -63,23 +79,25 @@ function fail(message) {
 }
 
 function parseArgs(argv) {
-  let outfile = DEFAULT_OUTFILE;
+  let outdir = DEFAULT_OUTDIR;
   let metafilePath = null;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === "--outfile" || arg === "--metafile") {
+    if (arg === "--outdir" || arg === "--outfile" || arg === "--metafile") {
       const value = argv[index + 1];
       if (value === undefined || value.startsWith("--")) {
         fail(`${arg} requires a path`);
       }
-      if (arg === "--outfile") outfile = isAbsolute(value) ? value : resolve(process.cwd(), value);
-      else metafilePath = isAbsolute(value) ? value : resolve(process.cwd(), value);
+      const resolved = isAbsolute(value) ? value : resolve(process.cwd(), value);
+      if (arg === "--metafile") metafilePath = resolved;
+      else if (arg === "--outdir") outdir = resolved;
+      else outdir = dirname(resolved); // backward compat for tests passing --outfile
       index += 1;
     } else {
       fail(`unknown argument '${arg}'`);
     }
   }
-  return { outfile, metafilePath };
+  return { outdir, metafilePath };
 }
 
 function validateManifest() {
@@ -89,7 +107,7 @@ function validateManifest() {
     name: "dogent-opencode-plugin",
     version: rootManifest.version,
     type: "module",
-    exports: { ".": "./index.js" },
+    exports: { ".": "./index.js", "./tui": "./tui.js" },
   };
   const keys = Object.keys(manifest).sort();
   const expectedKeys = Object.keys(expected).sort();
@@ -137,15 +155,12 @@ function normalizeMetafile(metafile) {
   return { ...metafile, inputs, outputs };
 }
 
-function validateMetafile(metafile) {
+function validateMetafile(metafile, requiredExternal) {
   const inputs = Object.keys(metafile.inputs ?? {});
   if (inputs.length === 0) fail("metafile contains no bundle inputs");
   for (const input of inputs) {
     const normalized = normalizeInput(relative(ROOT, resolve(ROOT, input)));
-    if (
-      normalized.startsWith("..") ||
-      !isAllowedInput(normalized)
-    ) {
+    if (normalized.startsWith("..") || !isAllowedInput(normalized)) {
       fail(`bundle input '${input}' is outside the allowed Dōgent source set`);
     }
   }
@@ -163,21 +178,23 @@ function validateMetafile(metafile) {
         fail(`unexpected external import '${imported.path}'`);
       }
     }
-    if (!(output.imports ?? []).some((imported) => imported.path === "@opencode/plugin")) {
-      fail("bundle must keep '@opencode/plugin' as an external import");
+    const externalPaths = (output.imports ?? []).filter((imported) => imported.external).map((imported) => imported.path);
+    if (requiredExternal !== null) {
+      const hasRequired = externalPaths.some((p) => p === requiredExternal || p.startsWith("@opencode/plugin"));
+      if (!hasRequired) {
+        fail(`bundle must keep '${requiredExternal}' as an external import; got: ${externalPaths.join(", ")}`);
+      }
     }
   }
 }
 
-async function main() {
-  const { outfile, metafilePath } = parseArgs(process.argv.slice(2));
-  validateManifest();
-
+async function buildEntry(entry, outdir) {
+  const outfile = join(outdir, entry.outfile);
   let result;
   try {
     result = await build({
       absWorkingDir: ROOT,
-      entryPoints: [ENTRY_POINT],
+      entryPoints: [entry.entryPoint],
       outfile,
       bundle: true,
       write: true,
@@ -192,7 +209,17 @@ async function main() {
       banner: {
         js: 'import { createRequire as __dogentCreateRequire } from "node:module"; const require = __dogentCreateRequire(import.meta.url);',
       },
-      external: ["@opencode/plugin", "effect", "effect/*"],
+      plugins: [
+        {
+          name: "externalize-host",
+          setup(buildCtx) {
+            buildCtx.onResolve({ filter: /^@opencode\/plugin(\/.*)?$|^effect(\/.*)?$/ }, (args) => ({
+              path: args.path,
+              external: true,
+            }));
+          },
+        },
+      ],
       metafile: true,
       logLevel: "silent",
     });
@@ -201,14 +228,26 @@ async function main() {
   }
 
   const metafile = normalizeMetafile(result.metafile);
-  validateMetafile(metafile);
+  validateMetafile(metafile, entry.requiredExternal);
 
   const bundle = normalizeBundledPath(readFileSync(outfile, "utf8"));
   writeFileSync(outfile, bundle, "utf8");
+  return { name: entry.name, outfile, metafile };
+}
+
+async function main() {
+  const { outdir, metafilePath } = parseArgs(process.argv.slice(2));
+  validateManifest();
+  mkdirSync(outdir, { recursive: true });
+
+  const outputs = [];
+  for (const entry of ENTRIES) {
+    outputs.push(await buildEntry(entry, outdir));
+  }
 
   if (metafilePath !== null) {
     mkdirSync(dirname(metafilePath), { recursive: true });
-    writeFileSync(metafilePath, `${JSON.stringify(metafile, null, 2)}\n`, "utf8");
+    writeFileSync(metafilePath, `${JSON.stringify({ outputs }, null, 2)}\n`, "utf8");
   }
 }
 

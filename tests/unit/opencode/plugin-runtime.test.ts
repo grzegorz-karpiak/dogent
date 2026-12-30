@@ -17,6 +17,12 @@ import { serializeApprovals } from "../../../src/core/serializers/approvals.js";
 import { serializeApprovedPlan } from "../../../src/core/serializers/workflow.js";
 import plugin from "../../../src/opencode-plugin/index.js";
 import {
+  buildDogentHelpText,
+  formatNoArgText,
+  planDogentTuiAction,
+  resolveDogentStateFromDirectory,
+} from "../../../src/opencode-plugin/tui.js";
+import {
   handleExecuteBeforeEvent,
   handlePermissionEvent,
   type ExecuteBeforeContext,
@@ -1161,4 +1167,59 @@ test("subagent model authorization logs sanitized records only under audit switc
     /SUBAGENT_MODEL_DENIED/,
   );
   assert.equal(readFileSync(target, "utf8"), "");
+});
+
+test("tui help is deterministic and read-only", () => {
+  const help = buildDogentHelpText();
+  assert.match(help, /\/dogent/);
+  assert.match(help, /help/);
+  assert.match(help, /status/);
+  assert.match(help, /approve/);
+  assert.match(help, /done/);
+  assert.match(help, /does not mutate workflow state/i);
+});
+
+test("tui no-arg/status resolves real workspace state read-only", () => {
+  const root = createProject({ planStatus: "approved" });
+  const beforePlan = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const beforeBacklog = readFileSync(join(root, "docs/BACKLOG.md"), "utf8");
+  const result = planDogentTuiAction("", root);
+  assert.equal(result.kind, "status");
+  if (result.kind !== "status") return;
+  assert.match(result.text, /Dōgent status/);
+  assert.match(result.text, /Plan: approved/);
+  assert.match(result.text, /Recommended next actions/);
+  assert.match(result.text, /\/dogent start/);
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), beforePlan);
+  assert.equal(readFileSync(join(root, "docs/BACKLOG.md"), "utf8"), beforeBacklog);
+});
+
+test("tui status action and unknown action are deterministic", () => {
+  const root = createProject({ planStatus: "draft" });
+  const status = planDogentTuiAction("status", root);
+  assert.equal(status.kind, "status");
+  if (status.kind === "status") assert.match(status.text, /Plan: draft/);
+
+  const unknown = planDogentTuiAction("shipit now", root);
+  assert.equal(unknown.kind, "error");
+  if (unknown.kind === "error") assert.match(unknown.message, /Unknown \/dogent action 'shipit'/);
+});
+
+test("tui known non-wired actions are acknowledged without mutation", () => {
+  const root = createProject({ planStatus: "approved" });
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  for (const action of ["plan", "execute", "approve", "done", "start", "backlog", "roadmap", "clarify"]) {
+    const result = planDogentTuiAction(action, root);
+    assert.equal(result.kind, "not-wired");
+    if (result.kind === "not-wired") {
+      assert.equal(result.action, action);
+      assert.match(result.message, /no mutation performed/i);
+    }
+  }
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+});
+
+test("tui resolver fails closed for invalid workspace", () => {
+  const result = resolveDogentStateFromDirectory("/definitely/missing");
+  assert.equal(result.ok, false);
 });
