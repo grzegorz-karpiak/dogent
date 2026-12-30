@@ -347,13 +347,15 @@ const PROTECTED_RESOURCES: Array<[string, string]> = [
 ];
 
 for (const [resource, expectedRule] of PROTECTED_RESOURCES) {
-  test(`protected resource denies: ${resource}`, () => {
-    const decision = evaluatePermissionEvent(
-      editEvent([resource], GUARD_AGENTS.executor),
-      makeSnapshot(),
-    );
-    expectDeny(decision, expectedRule);
-    assert.equal(decision.category, "protected-path");
+  test(`protected resource denies every identity: ${resource}`, () => {
+    for (const agent of [GUARD_AGENTS.planner, GUARD_AGENTS.executor, "build", "custom-agent", undefined, "", "bad agent"]) {
+      const event = agent === undefined
+        ? { action: "edit", resources: [resource], effect: "allow" }
+        : editEvent([resource], agent as string);
+      const decision = evaluatePermissionEvent(event, makeSnapshot());
+      expectDeny(decision, expectedRule);
+      assert.equal(decision.category, "protected-path");
+    }
   });
 }
 
@@ -439,19 +441,21 @@ test("dynamic lock-derived paths are protected", () => {
   expectDeny(decision, "GUARD_PROTECTED_PATH");
 });
 
-test("ancestor resources that could affect protected paths are denied", () => {
+test("ancestor resources that could affect protected paths are denied for every identity", () => {
   for (const [resource, expectedRule] of [
     [".", "GUARD_PROTECTED_ANCESTOR"],
     [".opencode", "GUARD_PROTECTED_ANCESTOR"],
     [".opencode/dogent/plugin", "GUARD_PROTECTED_ANCESTOR"],
     ["docs", "GUARD_PROTECTED_ANCESTOR"],
   ] as const) {
-    const decision = evaluatePermissionEvent(
-      editEvent([resource], GUARD_AGENTS.executor),
-      makeSnapshot(),
-    );
-    expectDeny(decision, expectedRule);
-    assert.equal(decision.category, "protected-path");
+    for (const agent of [GUARD_AGENTS.planner, GUARD_AGENTS.executor, "build", undefined, "bad agent"]) {
+      const event = agent === undefined
+        ? { action: "edit", resources: [resource], effect: "allow" }
+        : editEvent([resource], agent as string);
+      const decision = evaluatePermissionEvent(event, makeSnapshot());
+      expectDeny(decision, expectedRule);
+      assert.equal(decision.category, "protected-path");
+    }
   }
 });
 

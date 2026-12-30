@@ -271,6 +271,19 @@ test("messages are constant and never leak resource text or secrets", () => {
   assert.ok(!first?.message.includes("/dev/sdz"));
 });
 
+test("shell-safety denial is agent-independent (applies to every identity)", () => {
+  const resources = ["mkfs.ext4 /dev/sdz"];
+  const agents = ["dogent-planner", "dogent-executor", "build", "custom-agent", undefined, "", "bad agent"];
+  for (const agent of agents) {
+    const event = agent === undefined
+      ? { action: "shell", resources, effect: "ask" }
+      : { action: "shell", agent, resources, effect: "ask" };
+    const decision = evaluateShellSafety(event);
+    assert.equal(decision?.ruleId, "SHELL_DISK_FORMAT", String(agent));
+    assert.equal(decision?.category, "shell-safety");
+  }
+});
+
 test("classifier is deterministic and silent", () => {
   const event = { action: "shell", resources: ["dd if=x of=/dev/sdz"] };
   const original = {

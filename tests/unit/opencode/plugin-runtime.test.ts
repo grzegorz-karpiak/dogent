@@ -607,6 +607,39 @@ test("audit log stays off when disabled and refuses symlinked destinations", () 
   assert.equal(readFileSync(target, "utf8"), "");
 });
 
+test("shell safety and human-only denial apply to native and unresolved identities", () => {
+  const root = createProject();
+  for (const agent of ["build", "custom-agent", undefined, "bad agent"]) {
+    const humanOnly = agent === undefined
+      ? { action: "shell", resources: ["npx --no-install dogent sync"], effect: "ask" } as PermissionEvent
+      : shellEvent(["npx --no-install dogent sync"], agent as string, "ask");
+    handlePermissionEvent(humanOnly, root);
+    assert.equal(humanOnly.effect, "deny", `human-only ${String(agent)}`);
+    assert.match(humanOnly.message ?? "", /human-only/);
+
+    const disk = agent === undefined
+      ? { action: "shell", resources: ["mkfs.ext4 /dev/sdz"], effect: "allow" } as PermissionEvent
+      : shellEvent(["mkfs.ext4 /dev/sdz"], agent as string, "allow");
+    handlePermissionEvent(disk, root);
+    assert.equal(disk.effect, "deny", `shell-safety ${String(agent)}`);
+    assert.match(disk.message ?? "", /SHELL_DISK_FORMAT/);
+
+    const raw = agent === undefined
+      ? { action: "shell", resources: ["dd if=/dev/zero of=/dev/sdz bs=1M"], effect: "ask" } as PermissionEvent
+      : shellEvent(["dd if=/dev/zero of=/dev/sdz bs=1M"], agent as string, "ask");
+    handlePermissionEvent(raw, root);
+    assert.equal(raw.effect, "deny", `raw-write ${String(agent)}`);
+    assert.match(raw.message ?? "", /SHELL_RAW_DEVICE_WRITE/);
+
+    const benign = agent === undefined
+      ? { action: "shell", resources: ["git status", "dd if=/dev/zero of=/dev/null"], effect: "ask" } as PermissionEvent
+      : shellEvent(["git status", "dd if=/dev/zero of=/dev/null"], agent as string, "ask");
+    const before = JSON.stringify(benign);
+    handlePermissionEvent(benign, root);
+    assert.equal(JSON.stringify(benign), before, `benign ${String(agent)}`);
+  }
+});
+
 test("shell safety tightens base allow and ask while leaving deny and benign commands unchanged", () => {
   const root = createProject();
   for (const effect of ["allow", "ask"] as const) {
