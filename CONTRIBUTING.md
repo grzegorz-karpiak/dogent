@@ -22,7 +22,7 @@ Thank you for wanting to contribute! This project welcomes improvements, bug fix
    docs(readme): update scoped install instructions
    ```
 5. **Ensure all checks pass** before submitting a pull request
-6. **Follow the PR template** (title, description, checklist, risk statement)
+6. **Write a clear PR description** covering the title, change summary, checklist, and risk statement
 
 ## Code Style
 
@@ -35,7 +35,7 @@ Thank you for wanting to contribute! This project welcomes improvements, bug fix
 ## Pull Request Process
 
 - Target branch: `main`
-- Fill in the PR template completely
+- Include a clear title, description, checklist, and risk statement
 - Address any reviewer feedback promptly
 - Maintainers will review and either merge or request changes
 

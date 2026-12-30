@@ -42,6 +42,7 @@
     "assets/templates/**",
     "assets/logo.svg",
     "README.md",
+    "TECHNICAL_REFERENCE.md",
     "CHANGELOG.md",
     "SECURITY.md",
     "CONTRIBUTING.md",
@@ -73,5 +74,8 @@
     "esbuild": "0.28.2",
     "typescript": "7.1.2"
   },
-  "packageManager": "pnpm@12.29.0"
+  "packageManager": "pnpm@12.29.0",
+  "publishConfig": {
+    "access": "public"
+  }
 }

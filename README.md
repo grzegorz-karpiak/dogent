@@ -145,6 +145,15 @@ pnpm add -D @grzegorz-karpiak/dogent
 pnpm exec dogent --version
 ```
 
+Or with npm:
+
+```bash
+npm install -D @grzegorz-karpiak/dogent
+npx dogent --version
+```
+
+For the remaining commands, use `npx dogent` instead of `pnpm exec dogent` when installing with npm.
+
 ### Initialize a project
 
 ```bash

@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Core workflow documents: ROADMAP.md, BACKLOG.md, PLAN.md
 - Three primary agents: `dogent-planner`, `dogent-executor`
 - OpenCode integration with deny-only guardrails
-- Dōgent skills package (13 official skills)
+- Dōgent skills package (11 official skills)
 - Project skills extension system
 - Role-based permissions (planner vs executor scope)
 - Structured planning documents with acceptance criteria

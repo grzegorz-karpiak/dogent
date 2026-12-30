@@ -5,11 +5,6 @@ structured workflow for AI coding agents into a project. This document states th
 protection boundary as it actually is. It is not a warranty and does not claim
 that Dōgent prevents every unsafe agent action.
 
-## Supported versions
-
-Dōgent has no published release yet. Security fixes are applied to the current
-development line only; there are no maintained older release branches.
-
 ## Reporting a vulnerability
 
 Report suspected vulnerabilities privately through the hosting repository's
