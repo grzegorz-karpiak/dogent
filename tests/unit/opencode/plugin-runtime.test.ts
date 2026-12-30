@@ -23,6 +23,13 @@ import {
   resolveDogentStateFromDirectory,
 } from "../../../src/opencode-plugin/tui.js";
 import {
+  handleDogentTuiDispatch,
+  manualFallbackMessage,
+  normalizeActiveAgent,
+  resolveRoutingDecision,
+  routeAgentAction,
+} from "../../../src/opencode-plugin/tui-dispatch.js";
+import {
   handleExecuteBeforeEvent,
   handlePermissionEvent,
   type ExecuteBeforeContext,
@@ -1222,4 +1229,87 @@ test("tui known non-wired actions are acknowledged without mutation", () => {
 test("tui resolver fails closed for invalid workspace", () => {
   const result = resolveDogentStateFromDirectory("/definitely/missing");
   assert.equal(result.ok, false);
+});
+
+test("routing decision matrix is explicit and never guesses identity", () => {
+  assert.deepEqual(resolveRoutingDecision({ action: "plan", activeAgent: "dogent-planner" }), { kind: "noop", action: "plan", agent: "dogent-planner" });
+  assert.deepEqual(resolveRoutingDecision({ action: "execute", activeAgent: "dogent-executor" }), { kind: "noop", action: "execute", agent: "dogent-executor" });
+  assert.deepEqual(resolveRoutingDecision({ action: "plan", activeAgent: "dogent-executor" }), { kind: "route", action: "plan", requiredAgent: "dogent-planner", activeAgent: "dogent-executor" });
+  assert.deepEqual(resolveRoutingDecision({ action: "execute", activeAgent: "dogent-planner" }), { kind: "route", action: "execute", requiredAgent: "dogent-executor", activeAgent: "dogent-planner" });
+  assert.deepEqual(resolveRoutingDecision({ action: "plan", activeAgent: undefined }), { kind: "fallback", action: "plan", requiredAgent: "dogent-planner", reason: "unknown_identity" });
+  assert.deepEqual(resolveRoutingDecision({ action: "execute", activeAgent: "" }), { kind: "fallback", action: "execute", requiredAgent: "dogent-executor", reason: "unknown_identity" });
+  assert.deepEqual(resolveRoutingDecision({ action: "status", activeAgent: "unknown" }), { kind: "local", action: "status" });
+  assert.deepEqual(resolveRoutingDecision({ action: "approve", activeAgent: "unknown" }), { kind: "local", action: "approve" });
+});
+
+test("normalizeActiveAgent does not guess", () => {
+  assert.equal(normalizeActiveAgent("dogent-planner"), "dogent-planner");
+  assert.equal(normalizeActiveAgent("dogent-executor"), "dogent-executor");
+  assert.equal(normalizeActiveAgent("planner"), "other");
+  assert.equal(normalizeActiveAgent("executor"), "other");
+  assert.equal(normalizeActiveAgent(undefined), "unknown");
+  assert.equal(normalizeActiveAgent(null), "unknown");
+  assert.equal(normalizeActiveAgent(""), "unknown");
+});
+
+test("routeAgentAction never calls switchAgent and falls back on unknown identity", async () => {
+  let switchCalls = 0;
+  let promptCalls = 0;
+  const sessionApi = {
+    switchAgent: async () => { switchCalls += 1; },
+    prompt: async () => { promptCalls += 1; },
+    create: async () => ({ id: "ses_new" }),
+  };
+  const fallback = await routeAgentAction({ action: "plan", args: "" }, { activeAgent: "unknown", sessionID: "ses_1", directory: "/tmp/x", sessionApi: sessionApi as never });
+  assert.equal(fallback.kind, "fallback");
+  assert.match(fallback.message, /No routing was attempted/);
+  assert.equal(switchCalls, 0);
+  assert.equal(promptCalls, 0);
+});
+
+test("routeAgentAction routes wrong known agent to isolated session without switching", async () => {
+  const calls: Array<{ name: string; input: Record<string, unknown> }> = [];
+  const sessionApi = {
+    switchAgent: async (input: Record<string, unknown>) => { calls.push({ name: "switchAgent", input }); },
+    create: async (input: Record<string, unknown>) => { calls.push({ name: "create", input }); return { id: "ses_isolated" }; },
+    prompt: async (input: Record<string, unknown>) => { calls.push({ name: "prompt", input }); },
+  };
+  const routed = await routeAgentAction({ action: "plan", args: "T-094" }, { activeAgent: "dogent-executor", sessionID: "ses_current", directory: "/tmp/proj", sessionApi: sessionApi as never });
+  assert.equal(routed.kind, "routed");
+  assert.ok(!calls.some((c) => c.name === "switchAgent"));
+  assert.deepEqual(calls.map((c) => c.name), ["create", "prompt"]);
+  assert.equal(calls[0].input.agent, "dogent-planner");
+  assert.equal(calls[1].input.sessionID, "ses_isolated");
+});
+
+test("routeAgentAction no-ops on correct active agent and uses current session prompt", async () => {
+  const calls: Array<{ name: string; input: Record<string, unknown> }> = [];
+  const sessionApi = {
+    switchAgent: async (input: Record<string, unknown>) => { calls.push({ name: "switchAgent", input }); },
+    prompt: async (input: Record<string, unknown>) => { calls.push({ name: "prompt", input }); },
+  };
+  const result = await routeAgentAction({ action: "execute", args: "" }, { activeAgent: "dogent-executor", sessionID: "ses_current", directory: "/tmp/proj", sessionApi: sessionApi as never });
+  assert.equal(result.kind, "noop");
+  assert.ok(!calls.some((c) => c.name === "switchAgent"));
+  assert.deepEqual(calls, [{ name: "prompt", input: { sessionID: "ses_current", text: "/dogent execute" } }]);
+});
+
+test("deterministic approve dispatch requires confirmation and cancels without mutation", async () => {
+  const root = createProject({ planStatus: "draft" });
+  const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");
+  const messages: string[] = [];
+  const ctx = {
+    location: { directory: root },
+    agent: "dogent-planner",
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => false,
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  };
+  await handleDogentTuiDispatch(ctx as never, "approve T-001");
+  assert.equal(readFileSync(join(root, "docs/PLAN.md"), "utf8"), before);
+  assert.ok(messages.some((m) => m.includes("cancelled (no mutation performed)")));
 });
