@@ -29,6 +29,11 @@ function updateReadmeBadge(path) {
   );
   // Keep the inline "public beta (`x.y.z`)" mention in sync when present.
   next = next.replace(/public beta \(`[^`]+`\)/g, `public beta (\`${version}\`)`);
+  // Keep package-hosted asset URLs pinned to the published package version.
+  next = next.replace(
+    /https:\/\/cdn\.jsdelivr\.net\/npm\/@grzegorz-karpiak\/dogent@[^/]+\/assets\//g,
+    `https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@${version}/assets/`,
+  );
   if (next === text) return false;
   writeFileSync(path, next);
   return true;

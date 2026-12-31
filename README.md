@@ -1,7 +1,7 @@
 # 道 Dōgent
 
 <p align="center">
-  <img src="assets/logo.svg" width="88" alt="Dōgent — 道">
+  <img src="https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@0.1.0-beta.0/assets/logo.svg" width="88" alt="Dōgent — 道">
 </p>
 
 <p align="center"><strong>The Way of the Agent</strong></p>
@@ -20,7 +20,7 @@ Turn project goals into ordered tasks, approved plans and verified results - one
 
 <p align="center">
   <img
-    src="assets/dogent-workflow.png"
+    src="https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@0.1.0-beta.0/assets/dogent-workflow.png"
     alt="Dōgent - human-guided AI coding workflow"
     width="100%"
   />
