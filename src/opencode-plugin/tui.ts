@@ -31,14 +31,39 @@ export function planDogentTuiAction(input: string, directory: unknown): DogentTu
   };
 }
 
+function activeTuiSessionID(ctx: any): string | undefined {
+  const route = ctx.ui?.router?.current?.();
+  if (route?.type === "session" && typeof route.sessionID === "string") return route.sessionID;
+  const tabs = ctx.ui?.tabs?.list?.();
+  if (Array.isArray(tabs)) {
+    const active = tabs.find((tab) => tab?.active === true);
+    if (active && typeof active.sessionID === "string") return active.sessionID;
+  }
+  return undefined;
+}
+
+export function adaptTuiDispatchContext(ctx: any): any {
+  const sessionID = activeTuiSessionID(ctx);
+  const agent = sessionID ? ctx.data?.session?.get?.(sessionID)?.agent : undefined;
+  const location = ctx.location ?? ctx.data?.location?.default?.();
+  return {
+    location,
+    sessionID,
+    agent,
+    client: ctx.client,
+    ui: ctx.ui,
+  };
+}
+
 export async function handleDogentTuiInput(ctx: any, input: string | undefined): Promise<void> {
-  await handleDogentTuiDispatch(ctx, input);
+  await handleDogentTuiDispatch(adaptTuiDispatchContext(ctx), input);
 }
 
 const dogentTuiPlugin = {
   id: "dogent",
   async setup(ctx: any) {
     ctx.keymap.layer(() => ({
+      mode: "global",
       commands: [
         {
           id: "dogent.command",

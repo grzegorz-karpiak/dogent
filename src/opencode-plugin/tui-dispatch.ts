@@ -210,14 +210,24 @@ export async function routeAgentAction(
   };
 }
 
+export interface TuiDispatchSelectOption<T = string> {
+  title: string;
+  value: T;
+  description?: string;
+  footer?: string;
+  category?: string;
+  disabled?: boolean;
+}
+
 export interface TuiDispatchUi {
   dialog: {
     alert(options: { title: string; message: string }): Promise<void>;
     confirm(options: { title: string; message: string }): Promise<boolean | undefined>;
     select?<T = string>(options: {
-      title?: string;
-      message?: string;
-      options: Array<{ label: string; value: T; description?: string; hint?: string }>;
+      title: string;
+      placeholder?: string;
+      options: Array<TuiDispatchSelectOption<T>>;
+      current?: T;
     }): Promise<T | undefined>;
   };
   toast: { show(options: { title?: string; message: string; variant?: "info" | "success" | "warning" | "error" }): void };
@@ -263,7 +273,7 @@ async function showUnavailableStateGuidance(ctx: TuiDispatchContextLike, reason:
   await ctx.ui.dialog.alert({ title: "Dōgent onboarding", message });
 }
 
-type SelectOption = { label: string; value: string; description?: string; hint?: string };
+type SelectOption = TuiDispatchSelectOption<string>;
 
 function buildNoArgSelectOptions(state: DogentDispatchState): SelectOption[] {
   const model = buildNoArgModel(state);
@@ -271,17 +281,16 @@ function buildNoArgSelectOptions(state: DogentDispatchState): SelectOption[] {
   for (const rec of model.recommendations) {
     if (typeof rec.action !== "string" || rec.action.trim() === "") continue;
     options.push({
-      label: rec.label,
+      title: rec.label,
       value: rec.action,
       description: `${rec.purpose}${rec.requiresConfirmation ? " (confirmation required when executed)" : ""}`,
-      hint: rec.requiresConfirmation ? "confirm" : undefined,
     });
   }
   if (!options.some((o) => o.value === "status")) {
-    options.push({ label: "Show status", value: "status", description: "Read-only workflow status summary." });
+    options.push({ title: "Show status", value: "status", description: "Read-only workflow status summary." });
   }
-  options.push({ label: "Help", value: "help", description: "Show /dogent usage." });
-  options.push({ label: "Close", value: "__close__", description: "Cancel (no decision, no mutation)." });
+  options.push({ title: "Help", value: "help", description: "Show /dogent usage." });
+  options.push({ title: "Close", value: "__close__", description: "Cancel (no decision, no mutation)." });
   return options;
 }
 
@@ -325,7 +334,7 @@ export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input
       const options = buildNoArgSelectOptions(resolved.state);
       const selected = await ctx.ui.dialog.select({
         title: "Dōgent",
-        message: formatNoArgText(resolved.state),
+        placeholder: "Select next action",
         options,
       });
       if (typeof selected !== "string" || selected.trim() === "" || selected === "__close__") {

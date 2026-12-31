@@ -51,6 +51,56 @@ function createProject(status: "draft" | "approved" = "draft"): string {
   return root;
 }
 
+function createFreshProject(): string {
+  const root = tempDir();
+  write(root, "dogent.config.json", buildConfig());
+  write(root, "dogent.lock.json", buildLock());
+  write(root, "docs/ROADMAP.md", ["# Roadmap", "", "## M1 — First milestone", "Status: in-progress", "Outcome: Describe the concrete user or product outcome.", "Exit criteria:", "- An observable result that demonstrates the outcome.", ""].join("\n"));
+  write(root, "docs/BACKLOG.md", "# Backlog\n\nStage: M1\n\n");
+  write(root, ".dogent/approvals.json", '{"version":1,"approvals":{}}\n');
+  write(root, ".gitignore", "# dogent:begin\n/.dogent/backups/\n/.dogent/transactions/\n/.dogent/cli.lock\n/.dogent/audit.log\n# dogent:end\n");
+  write(root, "opencode.jsonc", '{\n  "plugins": [\n    "./.opencode/dogent/plugin"\n  ]\n}\n');
+  return root;
+}
+
+test("fresh initialized no-arg select uses valid dialog options and recommends backlog", async () => {
+  const root = createFreshProject();
+  const messages: string[] = [];
+  let received: { title?: unknown; placeholder?: unknown; message?: unknown; options?: Array<Record<string, unknown>> } | undefined;
+  await handleDogentTuiDispatch({
+    location: { directory: root },
+    agent: "unknown",
+    ui: {
+      dialog: {
+        alert: async (o: { message: string }) => { messages.push(`alert:${o.message}`); },
+        confirm: async () => { throw new Error("confirm should not be called"); },
+        select: async (o: { title?: unknown; placeholder?: unknown; message?: unknown; options?: Array<Record<string, unknown>> }) => {
+          received = o;
+          return undefined;
+        },
+      },
+      toast: { show: (o: { message: string }) => { messages.push(`toast:${o.message}`); } },
+    },
+  } as never, "");
+  assert.ok(received);
+  assert.equal(typeof received.title, "string");
+  assert.equal("message" in received, false);
+  assert.ok(Array.isArray(received.options));
+  const options = received.options ?? [];
+  assert.ok(options.length >= 4);
+  for (const option of options) {
+    assert.equal(typeof option.title, "string");
+    assert.ok(String(option.title).length > 0);
+    assert.equal(typeof option.value, "string");
+    assert.equal("label" in option, false);
+    assert.equal("hint" in option, false);
+  }
+  const backlog = options.find((option) => option.value === "backlog");
+  assert.ok(backlog);
+  assert.match(String(backlog?.title), /\/dogent backlog/);
+  assert.ok(messages.some((m) => m.includes("cancelled (no decision, no mutation)")));
+});
+
 test("no-arg dispatch is read-only and state-aware", async () => {
   const root = createProject("approved");
   const before = readFileSync(join(root, "docs/PLAN.md"), "utf8");

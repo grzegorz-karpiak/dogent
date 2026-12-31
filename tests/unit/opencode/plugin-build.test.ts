@@ -190,3 +190,27 @@ test("built tui bundle default export is the dogent TUI plugin definition", asyn
   assert.equal(module.default?.id, "dogent");
   assert.equal(typeof module.default?.setup, "function");
 });
+
+test("built tui plugin registers a global dogent slash command layer", async () => {
+  const module = (await import(pathToFileURL(DIST_TUI_BUNDLE).href)) as {
+    default?: { setup?: (ctx: unknown) => Promise<void> };
+  };
+  const layers: unknown[] = [];
+  const ctx = {
+    keymap: {
+      layer(factory: () => unknown) {
+        layers.push(factory());
+      },
+    },
+  };
+  await module.default?.setup?.(ctx);
+  assert.equal(layers.length, 1);
+  const layer = layers[0] as {
+    mode?: unknown;
+    commands?: Array<{ id?: unknown; slash?: { name?: unknown; arguments?: unknown } }>;
+  };
+  assert.equal(layer.mode, "global");
+  assert.equal(layer.commands?.length, 1);
+  assert.equal(layer.commands?.[0]?.id, "dogent.command");
+  assert.deepEqual(layer.commands?.[0]?.slash, { name: "dogent", arguments: true });
+});

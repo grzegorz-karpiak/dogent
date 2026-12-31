@@ -19,6 +19,7 @@ import plugin from "../../../src/opencode-plugin/index.js";
 import {
   buildDogentHelpText,
   formatNoArgText,
+  handleDogentTuiInput,
   planDogentTuiAction,
   resolveDogentStateFromDirectory,
 } from "../../../src/opencode-plugin/tui.js";
@@ -1292,6 +1293,36 @@ test("routeAgentAction no-ops on correct active agent and uses current session p
   assert.equal(result.kind, "noop");
   assert.ok(!calls.some((c) => c.name === "switchAgent"));
   assert.deepEqual(calls, [{ name: "prompt", input: { sessionID: "ses_current", text: "/dogent execute" } }]);
+});
+
+test("tui input adapts active session and agent from the OpenCode TUI context", async () => {
+  const root = createProject({ planStatus: "draft" });
+  const calls: Array<{ name: string; input: Record<string, unknown> }> = [];
+  const ctx = {
+    location: { directory: root },
+    ui: {
+      router: { current: () => ({ type: "session", sessionID: "ses_current" }) },
+      tabs: { list: () => [{ sessionID: "ses_current", active: true }] },
+      dialog: {
+        alert: async () => {},
+        confirm: async () => { throw new Error("confirm should not be called"); },
+      },
+      toast: { show: () => {} },
+    },
+    data: {
+      session: {
+        get: (sessionID: string) => (sessionID === "ses_current" ? { id: sessionID, agent: "dogent-planner" } : undefined),
+      },
+    },
+    client: {
+      session: {
+        create: async (input: Record<string, unknown>) => { calls.push({ name: "create", input }); return { id: "ses_other" }; },
+        prompt: async (input: Record<string, unknown>) => { calls.push({ name: "prompt", input }); },
+      },
+    },
+  };
+  await handleDogentTuiInput(ctx, "plan T-001");
+  assert.deepEqual(calls, [{ name: "prompt", input: { sessionID: "ses_current", text: "/dogent plan T-001" } }]);
 });
 
 test("deterministic approve dispatch requires confirmation and cancels without mutation", async () => {
