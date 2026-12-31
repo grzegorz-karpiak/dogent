@@ -26,18 +26,23 @@ Thank you for wanting to contribute! This project welcomes improvements, bug fix
 
 ## Testing Locally in Another Project
 
-You can test your changes in a separate project without publishing to npm.
+You can test your changes in a separate project without publishing to npm,
+using either npm or pnpm.
 
-1. **Build and pack** the local package:
+1. **Build and pack** the local package from the repository root:
    ```bash
    cd /path/to/dogent
    npm pack
+   # or
+   pnpm pack
    ```
-   `npm pack` runs `prepack` (the production build) automatically and prints
-   the generated tarball name, for example
+   Both run `prepack` (the production build) automatically and print the
+   generated tarball name, for example
    `grzegorz-karpiak-dogent-0.1.0-beta.0.tgz`.
 
-2. **Install the tarball** in a disposable test project:
+2. **Install the tarball** in a disposable test project.
+
+   With npm:
    ```bash
    mkdir -p /tmp/dogent-test-project
    cd /tmp/dogent-test-project
@@ -46,14 +51,28 @@ You can test your changes in a separate project without publishing to npm.
    npx dogent init
    ```
 
+   With pnpm:
+   ```bash
+   mkdir -p /tmp/dogent-test-project
+   cd /tmp/dogent-test-project
+   pnpm init
+   pnpm add -D /path/to/dogent/grzegorz-karpiak-dogent-0.1.0-beta.0.tgz
+   pnpm exec dogent init
+   ```
+
+   Note: if the test project's `package.json` contains a
+   `devEngines.packageManager` entry pointing to pnpm, npm 12 refuses commands
+   with `EBADDEVENGINES`. Remove that block if you want to use npm, or use pnpm.
+
 3. **Verify the installed package** in OpenCode:
    ```bash
    opencode
    ```
    Run `/dogent` inside the test project.
 
-After changing the source code, run `npm pack` again and reinstall the tarball
-in the test project to pick up the new build. Keep test tarballs out of commits.
+After changing the source code, run `npm pack` or `pnpm pack` again and
+reinstall the tarball in the test project to pick up the new build. Keep test
+tarballs out of commits.
 
 ## Publishing
 
