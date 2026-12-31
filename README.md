@@ -1,7 +1,7 @@
 # 道 Dōgent
 
 <p align="center">
-  <img src="https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@0.1.0-beta.0/assets/logo.svg" width="88" alt="Dōgent — 道">
+  <img src="https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@0.1.0-beta.1/assets/logo.svg" width="88" alt="Dōgent — 道">
 </p>
 
 <p align="center"><strong>The Way of the Agent</strong></p>
@@ -9,7 +9,7 @@
 ---
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.1.0--beta.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.1.0--beta.1-blue" alt="Version">
   <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="License">
   <img src="https://img.shields.io/badge/node-%3E%3D22-brightgreen" alt="Node.js >= 22">
 </p>
@@ -20,7 +20,7 @@ Turn project goals into ordered tasks, approved plans and verified results - one
 
 <p align="center">
   <img
-    src="https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@0.1.0-beta.0/assets/dogent-workflow.png"
+    src="https://cdn.jsdelivr.net/npm/@grzegorz-karpiak/dogent@0.1.0-beta.1/assets/dogent-workflow.png"
     alt="Dōgent - human-guided AI coding workflow"
     width="100%"
   />
@@ -320,7 +320,7 @@ Detailed technical behavior is documented in [TECHNICAL_REFERENCE.md](TECHNICAL_
 
 ## Project Status and Limitations
 
-Dōgent is in public beta (`0.1.0-beta.0`). It is a workflow validator and a best-effort guard, not a sandbox and not an authentication system.
+Dōgent is in public beta (`0.1.0-beta.1`). It is a workflow validator and a best-effort guard, not a sandbox and not an authentication system.
 
 - Dōgent does not redact secrets from prompts, tool input or output, shell output, logs, or MCP messages.
 - Shell and process coverage is incomplete; commands run with the host user's authority.

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.1] - 2026-12-31
+
+### Fixed
+
+- `/dogent` onboarding menu and routing context
+- Home dispatches route to the required-agent session instead of the active one
+
+### Changed
+
+- Prereleases publish under the default `latest` dist-tag so installs get the newest version
+- CONTRIBUTING documents local tarball testing with npm and pnpm
+
+### Removed
+
+- Internal documentation references from committed content
+
 ## [0.1.0-beta.0] - 2026-12-31
 
 ### Added

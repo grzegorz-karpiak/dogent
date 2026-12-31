@@ -76,16 +76,14 @@ tarballs out of commits.
 
 ## Publishing
 
-Prerelease versions are published under the `beta` dist-tag by default via
-`publishConfig.tag`. `prepublishOnly` runs lint, typecheck, unit, and
-integration tests before any publish, and `prepack` builds the CLI and plugin
-bundles.
+Prerelease versions publish under the default `latest` dist-tag so installs get
+the newest version, whether prerelease or stable. `prepublishOnly` runs lint,
+typecheck, unit, and integration tests before any publish, and `prepack` builds
+the CLI and plugin bundles.
 
 ```bash
 npm publish --access public
 ```
-
-For a stable release, remove or update `publishConfig.tag` before publishing.
 
 ## Code Style
 
