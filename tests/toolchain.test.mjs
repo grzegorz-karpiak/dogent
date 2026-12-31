@@ -11,7 +11,7 @@ test("package manifest declares the publishable package baseline", () => {
   assert.equal(manifest.type, "module");
   assert.equal(manifest.engines?.node, ">=22");
   assert.equal(manifest.license, "Apache-2.0");
-  assert.deepEqual(manifest.bin, { dogent: "./bin/dogent.js" });
+  assert.deepEqual(manifest.bin, { dogent: "bin/dogent.js" });
   assert.ok(manifest.files.includes("bin/**"));
   assert.ok(manifest.files.includes("dist/**"));
   assert.ok(!manifest.files.includes("src/**"));
