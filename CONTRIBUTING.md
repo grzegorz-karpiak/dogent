@@ -24,6 +24,37 @@ Thank you for wanting to contribute! This project welcomes improvements, bug fix
 5. **Ensure all checks pass** before submitting a pull request
 6. **Write a clear PR description** covering the title, change summary, checklist, and risk statement
 
+## Testing Locally in Another Project
+
+You can test your changes in a separate project without publishing to npm.
+
+1. **Build and pack** the local package:
+   ```bash
+   cd /path/to/dogent
+   npm pack
+   ```
+   `npm pack` runs `prepack` (the production build) automatically and prints
+   the generated tarball name, for example
+   `grzegorz-karpiak-dogent-0.1.0-beta.0.tgz`.
+
+2. **Install the tarball** in a disposable test project:
+   ```bash
+   mkdir -p /tmp/dogent-test-project
+   cd /tmp/dogent-test-project
+   npm init -y
+   npm install -D /path/to/dogent/grzegorz-karpiak-dogent-0.1.0-beta.0.tgz
+   npx dogent init
+   ```
+
+3. **Verify the installed package** in OpenCode:
+   ```bash
+   opencode
+   ```
+   Run `/dogent` inside the test project.
+
+After changing the source code, run `npm pack` again and reinstall the tarball
+in the test project to pick up the new build. Keep test tarballs out of commits.
+
 ## Publishing
 
 Prerelease versions are published under the `beta` dist-tag by default via
