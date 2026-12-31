@@ -40,24 +40,9 @@ function updateReadmeBadge(path) {
 }
 
 const changed = [];
-for (const rel of [
-  "assets/opencode-plugin/package.json",
-  ".opencode/dogent/plugin/package.json",
-]) {
-  if (updateJsonVersion(join(root, rel))) changed.push(rel);
-}
+const pluginManifest = "assets/opencode-plugin/package.json";
+if (updateJsonVersion(join(root, pluginManifest))) changed.push(pluginManifest);
 if (updateReadmeBadge(join(root, "README.md"))) changed.push("README.md");
-
-// Update dogent.lock.json packageVersion field only (hashes are managed separately).
-const lockPath = join(root, "dogent.lock.json");
-if (existsSync(lockPath)) {
-  const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-  if (lock.packageVersion !== version) {
-    lock.packageVersion = version;
-    writeFileSync(lockPath, JSON.stringify(lock) + "\n");
-    changed.push("dogent.lock.json (packageVersion)");
-  }
-}
 
 console.log(`sync-version: ${version}`);
 for (const file of changed) console.log(`  updated ${file}`);

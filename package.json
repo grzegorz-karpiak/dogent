@@ -62,7 +62,7 @@
     "prepublishOnly": "npm run lint && npm run typecheck && npm run test:unit && npm run test:integration",
     "prepack": "npm run build",
     "sync-version": "node scripts/sync-version.mjs",
-    "version": "node scripts/sync-version.mjs && git add -- assets/opencode-plugin/package.json README.md dogent.lock.json"
+    "version": "node scripts/sync-version.mjs && git add -- assets/opencode-plugin/package.json README.md"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
