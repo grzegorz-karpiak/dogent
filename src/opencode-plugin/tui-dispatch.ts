@@ -89,6 +89,7 @@ export type ActiveAgentIdentity = KnownAgent | "unknown";
 export type RoutingDecision =
   | { kind: "noop"; action: DogentAction; agent: KnownAgent }
   | { kind: "route"; action: DogentAction; requiredAgent: KnownAgent; activeAgent: KnownAgent | "other" }
+  | { kind: "new_session"; action: DogentAction; requiredAgent: KnownAgent }
   | { kind: "fallback"; action: DogentAction; requiredAgent: KnownAgent; reason: "unknown_identity" | "unsupported_runtime" }
   | { kind: "local"; action: DogentAction }
   | { kind: "invalid"; message: string };
@@ -115,6 +116,7 @@ export function normalizeActiveAgent(value: unknown): ActiveAgentIdentity | "oth
 export function resolveRoutingDecision(input: {
   action: DogentAction;
   activeAgent: unknown;
+  hasActiveSession?: boolean;
 }): RoutingDecision {
   const { action } = input;
   const responsibility = responsibilityForAction(action);
@@ -127,6 +129,9 @@ export function resolveRoutingDecision(input: {
   }
   const active = normalizeActiveAgent(input.activeAgent);
   if (active === "unknown") {
+    if (input.hasActiveSession === false) {
+      return { kind: "new_session", action, requiredAgent };
+    }
     return { kind: "fallback", action, requiredAgent, reason: "unknown_identity" };
   }
   if (active === requiredAgent) {
@@ -142,6 +147,16 @@ export function manualFallbackMessage(action: DogentAction, requiredAgent: Known
     `Run '/dogent ${action}' from a ${requiredAgent} session, or switch manually to ${requiredAgent} and retry.`;
 }
 
+function noSessionRouteMessage(action: DogentAction, requiredAgent: KnownAgent): string {
+  return `Dōgent: no active session was found and an isolated ${requiredAgent} session could not be created. ` +
+    `No agent switch attempted. Run '/dogent ${action}' manually in ${requiredAgent}.`;
+}
+
+function currentSessionPromptMessage(action: DogentAction, agent: KnownAgent): string {
+  return `Dōgent: active agent is ${agent}, but the current session cannot accept '/dogent ${action}' ` +
+    `(session or prompt API unavailable). No agent switch attempted. Run '/dogent ${action}' manually in ${agent}.`;
+}
+
 export interface TuiSessionLike {
   create?: (input: Record<string, unknown>) => Promise<{ id?: string; sessionID?: string } | unknown>;
   prompt?: (input: Record<string, unknown>) => Promise<unknown>;
@@ -152,6 +167,7 @@ export interface TuiRoutingRuntime {
   sessionID?: string;
   directory?: string;
   sessionApi?: TuiSessionLike;
+  navigate?: (sessionID: string) => void;
 }
 
 export interface RouteActionResult {
@@ -168,7 +184,12 @@ export async function routeAgentAction(
   input: { action: DogentAction; args: string },
   runtime: TuiRoutingRuntime,
 ): Promise<RouteActionResult> {
-  const decision = resolveRoutingDecision({ action: input.action, activeAgent: runtime.activeAgent });
+  const hasActiveSession = typeof runtime.sessionID === "string" && runtime.sessionID.length > 0;
+  const decision = resolveRoutingDecision({
+    action: input.action,
+    activeAgent: runtime.activeAgent,
+    hasActiveSession,
+  });
   if (decision.kind === "local") {
     return { kind: "error", message: `Dōgent: action '${input.action}' does not require agent routing.` };
   }
@@ -184,11 +205,11 @@ export async function routeAgentAction(
       await runtime.sessionApi.prompt({ sessionID: runtime.sessionID, text: promptText });
       return { kind: "noop", message: `Dōgent: sent '/dogent ${input.action}' to current ${decision.agent} session.` };
     }
-    return { kind: "fallback", message: manualFallbackMessage(input.action, decision.agent) };
+    return { kind: "fallback", message: currentSessionPromptMessage(input.action, decision.agent) };
   }
 
-  // Known wrong agent: prefer isolated session/targeted prompt. Never switchAgent.
-  if (decision.kind !== "route") {
+  // Known wrong agent or no active session: create an isolated session for the required agent. Never switchAgent.
+  if (decision.kind !== "route" && decision.kind !== "new_session") {
     return { kind: "error", message: `Dōgent: unsupported routing decision for '${input.action}'.` };
   }
   if (runtime.sessionApi?.create && runtime.sessionApi?.prompt) {
@@ -200,10 +221,17 @@ export async function routeAgentAction(
     const newSessionID = typeof created?.sessionID === "string" ? created.sessionID : (typeof created?.id === "string" ? created.id : undefined);
     if (newSessionID) {
       await runtime.sessionApi.prompt({ sessionID: newSessionID, text: promptText });
+      if (decision.kind === "new_session") {
+        runtime.navigate?.(newSessionID);
+        return { kind: "routed", message: `Dōgent: started '/dogent ${input.action}' in a new ${decision.requiredAgent} session.` };
+      }
       return { kind: "routed", message: `Dōgent: routed '/dogent ${input.action}' to isolated ${decision.requiredAgent} session.` };
     }
   }
 
+  if (decision.kind === "new_session") {
+    return { kind: "fallback", message: noSessionRouteMessage(input.action, decision.requiredAgent) };
+  }
   return {
     kind: "fallback",
     message: `Dōgent: cannot safely route '/dogent ${input.action}' (isolated session unavailable). No agent switch attempted. Run manually in ${decision.requiredAgent}.`,
@@ -231,6 +259,9 @@ export interface TuiDispatchUi {
     }): Promise<T | undefined>;
   };
   toast: { show(options: { title?: string; message: string; variant?: "info" | "success" | "warning" | "error" }): void };
+  router?: {
+    navigate?: (destination: { type: "session"; sessionID: string }) => void;
+  };
 }
 
 export interface TuiDispatchContextLike {
@@ -394,6 +425,9 @@ export async function handleDogentTuiDispatch(ctx: TuiDispatchContextLike, input
     sessionID: ctx.sessionID,
     directory: typeof dir === "string" ? dir : undefined,
     sessionApi: ctx.client?.session as TuiSessionLike | undefined,
+    navigate: ctx.ui.router?.navigate
+      ? (sessionID) => ctx.ui.router?.navigate?.({ type: "session", sessionID })
+      : undefined,
   });
   const variant = routed.kind === "error" ? "error" : routed.kind === "fallback" ? "warning" : "info";
   ctx.ui.toast.show({ title: "Dōgent", message: routed.message, variant });

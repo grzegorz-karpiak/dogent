@@ -33,6 +33,7 @@ export function planDogentTuiAction(input: string, directory: unknown): DogentTu
 
 function activeTuiSessionID(ctx: any): string | undefined {
   const route = ctx.ui?.router?.current?.();
+  if (route?.type === "home") return undefined;
   if (route?.type === "session" && typeof route.sessionID === "string") return route.sessionID;
   const tabs = ctx.ui?.tabs?.list?.();
   if (Array.isArray(tabs)) {
