@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Shared validation core parity corpus for CLI and plugin adapters (spec §7.5, §9.1).",
+  "description": "Shared validation core parity corpus for CLI and plugin adapters.",
   "cases": [
     {
       "name": "valid-full-installation",

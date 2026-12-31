@@ -232,9 +232,9 @@ function queueHeadOf(backlog: ParsedBacklog): BacklogTask | null {
 }
 
 /**
- * Evaluates the pure PLAN/BACKLOG/approval/archive state model (spec §6.4,
- * §7.3, §7.4). It consumes raw document text, performs no I/O, and reuses the
- * shared parsers instead of duplicating their grammar.
+ * Evaluates the pure PLAN/BACKLOG/approval/archive state model. It consumes
+ * raw document text, performs no I/O, and reuses the shared parsers instead of
+ * duplicating their grammar.
  */
 export function evaluateWorkflowState(
   snapshot: WorkflowSnapshot,
@@ -563,7 +563,7 @@ function removalMutation(
 }
 
 /**
- * Pure `plan approve <task-id>` decision (spec §7.3, §9.8).
+ * Pure `plan approve <task-id>` decision.
  */
 export function approvePlan(
   snapshot: WorkflowSnapshot,
@@ -670,7 +670,7 @@ export function approvePlan(
 }
 
 /**
- * Pure `plan start` decision (spec §7.3, §9.11).
+ * Pure `plan start` decision.
  */
 export function startPlan(
   snapshot: WorkflowSnapshot,
@@ -740,7 +740,7 @@ export function startPlan(
 }
 
 /**
- * Pure `task done` close decision (spec §7.3, §7.4, §9.12).
+ * Pure `task done` close decision.
  */
 export function completeTask(
   snapshot: WorkflowSnapshot,
@@ -835,7 +835,7 @@ export function completeTask(
 }
 
 /**
- * Pure `plan revise <task-id>` scoped repair decision (spec §7.3, §9.9).
+ * Pure `plan revise <task-id>` scoped repair decision.
  */
 export function revisePlan(
   snapshot: WorkflowSnapshot,
@@ -963,7 +963,7 @@ export function revisePlan(
 }
 
 /**
- * Pure `plan discard <task-id>` scoped repair decision (spec §7.3, §9.10).
+ * Pure `plan discard <task-id>` scoped repair decision.
  * Filesystem backup, confirmation and transaction handling remain in the
  * Stage 2 adapter; this function computes the target state and diagnostics.
  */
@@ -1252,7 +1252,7 @@ export const STAGE_TRANSITION_DIAGNOSTIC_CODES = [
 export type StageTransitionDiagnosticCode =
   (typeof STAGE_TRANSITION_DIAGNOSTIC_CODES)[number];
 
-/** Workflow inputs of the pure `stage next` decision (spec §9.13). */
+/** Workflow inputs of the pure `stage next` decision. */
 export interface StageSnapshot {
   roadmap: string;
   backlog: string;
@@ -1319,7 +1319,7 @@ function stageRefusal(
 }
 
 /**
- * Pure `stage next` decision (spec §9.13): validates the current stage,
+ * Pure `stage next` decision: validates the current stage,
  * selects the first planned successor from ROADMAP document order, or
  * completes the project on the final stage. The adapter owns locking,
  * recovery, confirmation and transaction execution.

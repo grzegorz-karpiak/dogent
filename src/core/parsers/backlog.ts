@@ -63,7 +63,7 @@ export interface BacklogParseOptions {
 export interface BacklogParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   backlog: ParsedBacklog | null;
-  /** Deterministic order: source line, then code (spec §7.2/§7.5). */
+  /** Deterministic order: source line, then code. */
   diagnostics: Diagnostic[];
 }
 
@@ -135,7 +135,7 @@ function isWhitespaceOnly(text: string): boolean {
 
 /**
  * A line is an indented code example when its leading indentation contains a
- * tab or at least four spaces (spec §7.2). Such lines are ignored by workflow
+ * tab or at least four spaces. Such lines are ignored by workflow
  * parsing, so a task-like line inside an example is never treated as a task.
  */
 function isIgnoredIndent(text: string): boolean {
@@ -168,7 +168,7 @@ function compareDocumentDiagnostics(a: Diagnostic, b: Diagnostic): number {
 }
 
 /**
- * Parses and structurally validates a `docs/BACKLOG.md` (spec §7.2).
+ * Parses and structurally validates a `docs/BACKLOG.md`.
  *
  * The parser is pure and line-oriented: it never reads files or throws on
  * malformed input. The shared four-state lexical scanner decides which lines
@@ -177,7 +177,7 @@ function compareDocumentDiagnostics(a: Diagnostic, b: Diagnostic): number {
  *
  * `Files:` paths are checked lexically through `normalizeProjectPath`
  * (absolute paths, `..` traversal, NUL characters). Filesystem-dependent rules
- * from §7.2 - existing directories and symlinks escaping the project root -
+ * for existing directories and symlinks escaping the project root
  * belong to the shared validation entry point with an injected filesystem
  * adapter, and cross-document rules (Stage ↔ ROADMAP, archived PLAN pairing,
  * archived ID reservation) belong to the same later layer.

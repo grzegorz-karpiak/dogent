@@ -46,7 +46,7 @@ export interface RoadmapParseOptions {
 export interface RoadmapParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   roadmap: ParsedRoadmap | null;
-  /** Deterministic order: source line, then code (spec §7.1/§7.5). */
+  /** Deterministic order: source line, then code. */
   diagnostics: Diagnostic[];
 }
 
@@ -125,7 +125,7 @@ function compareDocumentDiagnostics(a: Diagnostic, b: Diagnostic): number {
 }
 
 /**
- * Parses and structurally validates a `docs/ROADMAP.md` (spec §7.1).
+ * Parses and structurally validates a `docs/ROADMAP.md`.
  *
  * The parser is pure and line-oriented: it never reads files or throws on
  * malformed input. The shared four-state lexical scanner decides which lines

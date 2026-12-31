@@ -97,7 +97,7 @@ export interface LockParseOptions {
 export interface LockParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   lock: Lockfile | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 
@@ -272,7 +272,7 @@ function matchesKindPath(kind: LockArtifactKind, path: string): boolean {
 /**
  * Parses and validates `dogent.lock.json` as strict UTF-8 JSON.
  *
- * All keys in the §6.4 v1 schema are required; record fields reject unknown
+ * All keys in the v1 schema are required; record fields reject unknown
  * keys. Schema and ownership invariants are aggregated and sorted canonically
  * instead of throwing. Filesystem checks belong to adapters.
  */

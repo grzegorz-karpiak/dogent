@@ -64,7 +64,7 @@ function entryPresence(
   }
 }
 
-/** Any `.dogent/cli.lock` entry blocks permission-controlled edits (spec §12.0). */
+/** Any `.dogent/cli.lock` entry blocks permission-controlled edits. */
 export function checkCliLock(rootReal: string): TrustResult | null {
   const presence = entryPresence(rootReal, CLI_LOCK_PATH);
   if (presence === "absent") return null;
@@ -85,7 +85,7 @@ export function checkCliLock(rootReal: string): TrustResult | null {
 /**
  * A pending, malformed, symlinked or hash-mismatched transaction journal
  * blocks edits. Only a verified terminal `committed` journal with no lock is
- * accepted (spec §12.0).
+ * accepted.
  */
 export function checkTransactions(rootReal: string): TrustResult | null {
   const inspection = inspectPendingTransactions(rootReal);
@@ -142,7 +142,7 @@ function snapshotFingerprint(snapshot: ProjectSnapshot): string {
 
 /**
  * Establishes a trustworthy point-in-time read state for permission-controlled
- * edits (spec §12.0). It checks the CLI lock and journals before and after
+ * edits. It checks the CLI lock and journals before and after
  * loading, validates through the shared core, and denies with
  * `WORKFLOW_STATE_UNTRUSTED` when inputs change during loading or validation.
  * It never runs recovery or writes to `.dogent`.

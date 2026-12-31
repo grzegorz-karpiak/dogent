@@ -200,7 +200,7 @@ function recoveryFailure(diagnostics: readonly Diagnostic[]): Diagnostic[] {
 
 /**
  * Acquires the CLI mutation lock, recovers pending transactions, and loads raw
- * workflow files under the lock (spec §9.14 steps 2–4).
+ * workflow files under the lock.
  */
 export function openPlanSession(
   root: string,

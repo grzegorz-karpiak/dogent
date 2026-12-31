@@ -80,7 +80,7 @@ function ownedIdentity(value: ModelIdentity): ModelIdentity {
 
 /**
  * Parses the runtime-observed override form `providerID/modelID[#variant]`
- * (spec §12.7, SPIKE §K.2). The first `/` separates provider from model; an
+ * The first `/` separates provider from model; an
  * optional single `#` suffix names a non-empty variant without another `#`.
  */
 export function parseModelOverride(value: unknown): ModelIdentity | undefined {
@@ -126,7 +126,7 @@ export function compareModelIdentities(
 }
 
 /**
- * Resolves the expected identity from the fixed §12.7 policy: a trusted
+ * Resolves the expected identity from the fixed policy: a trusted
  * declared configured model wins; a trusted target without a model inherits
  * the observable parent model; an untrusted or malformed source is unresolved.
  */
@@ -162,7 +162,7 @@ function deny(
 }
 
 /**
- * Evaluates the fixed Subagent Model Authorization policy (spec §12.7). The
+ * Evaluates the fixed Subagent Model Authorization policy. The
  * component is pure, deny-only and never mutates or rewrites the model: it
  * returns `undefined` when the invocation is authorized and one deny decision
  * otherwise. Unexpected internal failures produce no decision.

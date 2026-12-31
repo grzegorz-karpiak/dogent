@@ -118,7 +118,7 @@ function editPlanMetadata(source: string, edit: PlanEdit): string {
 /**
  * Adds approved status, ApprovedAt and ApprovedHash to an active draft PLAN.
  * All section bytes and unrelated preamble lines are preserved; CRLF is
- * normalized to LF (spec §7.3, §9.1).
+ * normalized to LF.
  */
 export function serializeApprovedPlan(
   source: string,

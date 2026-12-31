@@ -73,7 +73,7 @@ export async function runPackUpdate(context: CommandContext): Promise<CommandHan
   if (!parsed.ok) return { status: "error", data: emptyData(), diagnostics: parsed.diagnostics };
   const { packId, source, ref, yes } = parsed.value;
   const data = emptyData(packId, source);
-  // --ref means Git source mode (T-081).
+  // --ref means Git source mode.
   if (context.project.install === null) return { status: "blocked", data, diagnostics: context.project.diagnostics.length > 0 ? context.project.diagnostics : [diag("INSTALLATION_INVALID", "installation", "error", "No valid Dōgent installation was found.", "Run 'dogent init' in a project first.", null)] };
 
   const root = context.project.root;

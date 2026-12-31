@@ -35,7 +35,7 @@ export interface ApprovalsParseOptions {
 export interface ApprovalsParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   approvals: ApprovalsDocument | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 

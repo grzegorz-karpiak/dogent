@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Command JSON/exit-code conformance matrix (spec §9, §13 Phase 2).",
+  "description": "Command JSON/exit-code conformance matrix.",
   "cases": [
     {
       "id": "cli-help-json",

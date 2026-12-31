@@ -682,7 +682,7 @@ export function probeRecovery(
   };
 }
 
-/** One integrity input: path, existence and content hash (spec §9.12). */
+/** One integrity input: path, existence and content hash. */
 export interface IntegrityInput {
   path: string;
   exists: boolean;
@@ -758,7 +758,7 @@ function hashArchiveInputs(
 }
 
 /**
- * Captures exactly the workflow-control integrity inputs listed in spec §9.12:
+ * Captures exactly the workflow-control integrity inputs listed in the contract:
  * config; ROADMAP/BACKLOG/PLAN; approvals; full lock; `AGENTS.md` only when the
  * `agents-md` target is selected; `.gitignore`; the selected OpenCode config;
  * direct archive file names and hashes; and every lock-managed path.

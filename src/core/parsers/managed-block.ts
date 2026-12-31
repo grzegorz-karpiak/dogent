@@ -64,7 +64,7 @@ export interface ParsedManagedBlock {
 export interface ManagedBlockParseResult {
   /** Present only for one well-formed, unambiguous marker pair. */
   block: ParsedManagedBlock | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 
@@ -122,7 +122,7 @@ function scanLines(text: string): ScannedLine[] {
 
 /**
  * Parses the managed-block marker structure of `AGENTS.md` or `.gitignore`
- * without filesystem I/O (spec §10, §10.1).
+ * without filesystem I/O.
  *
  * Hidden marker-like lines are reported rather than ignored so callers never
  * append a second block next to a damaged marker. Well-formed marker pairs

@@ -34,9 +34,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Best-effort classifier for the literal OpenCode V2 `shell` action (spec
- * §12.2, SPIKE 3). It matches only an invocation at the start of a resource
- * and never path-normalizes shell text.
+ * Best-effort classifier for the literal OpenCode V2 `shell` action. It
+ * matches only an invocation at the start of a resource and never
+ * path-normalizes shell text.
  */
 export function classifyHumanOnlyResource(
   resource: unknown,

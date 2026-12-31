@@ -29,7 +29,7 @@ function isContained(rootReal: string, candidate: string): boolean {
 
 /**
  * Resolves the active Dōgent workspace from `ctx.location.directory` using the
- * shared nearest-boundary algorithm (spec §12.0). It never falls back to the
+ * shared nearest-boundary algorithm. It never falls back to the
  * plugin process cwd and fails closed on missing, incomplete, invalid or
  * escaping locations.
  */

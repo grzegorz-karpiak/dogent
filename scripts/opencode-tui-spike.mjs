@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Focused OpenCode 2.5.1 SPIKE probe for S7 (TUI / dispatcher / routing).
+ * Focused OpenCode 2.5.1 TUI / dispatcher / routing probe.
  *
- * This script collects reproducible, version-pinned evidence for the five S7
+ * This script collects reproducible, version-pinned evidence for the five TUI
  * questions: TUI plugin packaging/loading contract, /dogent keymap slash
  * arguments, active-session/agent identity source, targeted-prompt /
  * isolated-session routing options, and question-cancel semantics.
@@ -192,7 +192,7 @@ function observeQuestionCancel(pluginRoot) {
 }
 
 function main() {
-  printSection("S7 SPIKE 7 (T-091) OpenCode 2.5.1 TUI/dispatcher/routing/question probe");
+  printSection("OpenCode 2.5.1 TUI/dispatcher/routing/question probe");
   printKV("date", new Date().toISOString());
   printKV("node", process.version);
   printKV("cwd", process.cwd());
@@ -294,11 +294,11 @@ function main() {
   printManualChecklist();
   printSection("Result");
   printKV("status", "COMPLETED_STATIC_PROBE");
-  printKV("limits", "Runtime TUI behavior NOT OBSERVED in this probe; see manual checklist and SPIKE.md UNKNOWN/NOT OBSERVED notes.");
+  printKV("limits", "Runtime TUI behavior NOT OBSERVED in this probe; see the manual checklist.");
 }
 
 function printManualChecklist() {
-  printSection("Manual runtime checklist (record as OBSERVED/NOT OBSERVED in SPIKE.md)");
+  printSection("Manual runtime checklist (record as OBSERVED/NOT OBSERVED)");
   printList("checks", [
     "Load a project TUI plugin component alongside the server plugin in OpenCode 2.5.1 and record the actual package/export/file layout required by the host.",
     "Register a keymap layer with a slash command (name 'dogent', arguments: true) and confirm how raw arguments are delivered to run(input,...).",

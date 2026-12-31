@@ -235,7 +235,7 @@ function appendModelAudit(
 }
 
 /**
- * Evaluates a `subagent` tool invocation before child execution (spec §12.7).
+ * Evaluates a `subagent` tool invocation before child execution.
  * Only an own explicit `model` override is checked; denials throw before child
  * creation and the input/model field is never rewritten. Configured models are
  * trusted only for lock-protected agent definitions, with parent fallback when
@@ -325,7 +325,7 @@ export async function handleExecuteBeforeEvent(
 
 /**
  * Evaluates one OpenCode permission event and applies only a Dōgent deny
- * decision (spec §12.0–§12.3). It never returns or assigns `allow`/`ask`; when
+ * decision. It never returns or assigns `allow`/`ask`; when
  * no Dōgent rule matches, the event is left untouched so OpenCode's base
  * permission remains authoritative. `edit` requires a trusted workspace;
  * literal `shell` uses only the best-effort command classifier.

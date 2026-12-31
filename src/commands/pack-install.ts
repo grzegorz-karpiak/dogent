@@ -130,7 +130,7 @@ export async function runPackInstall(
   const { source, ref, yes } = parsed.value;
   const data = emptyData(source);
 
-  // --ref means Git source mode (T-081).
+  // --ref means Git source mode.
 
   if (context.project.install === null) {
     return {

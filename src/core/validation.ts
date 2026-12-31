@@ -85,7 +85,7 @@ export interface CoreValidationInput {
 
 export interface CoreValidationResult {
   valid: boolean;
-  /** Canonical §9.1 order across every delegated parser and cross-document check. */
+  /** Canonical order across every delegated parser and cross-document check. */
   diagnostics: Diagnostic[];
   configuration: {
     config: ParsedConfig | null;
@@ -220,7 +220,7 @@ function checkRoadmapBacklog(
 }
 
 /**
- * Shared pure validation entry point (spec §7.5, §9.1).
+ * Shared pure validation entry point.
  *
  * Accepts loaded document content, delegates to the existing core parsers,
  * state machine, archive validators, Project Skills validator and OpenCode

@@ -12,7 +12,7 @@ function compareStrings(a: string, b: string): number {
  * Serializes approvals as canonical compact UTF-8 JSON text: top-level keys
  * `version`, `approvals`; records keyed by task ID in ascending code-point
  * order; record keys `taskId`, `planHash`, `approvedAt`; no whitespace and one
- * final LF (spec §6.4, §9.1).
+ * final LF.
  */
 export function serializeApprovals(document: ApprovalsDocument): string {
   const sorted = [...document.approvals].sort((a, b) =>

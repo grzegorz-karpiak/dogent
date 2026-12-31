@@ -32,7 +32,7 @@ function invalidUtf8Diagnostic(path: string | null): Diagnostic {
 }
 
 /**
- * Computes the normative PLAN approval hash (spec §7.3): SHA-256 over the
+ * Computes the normative PLAN approval hash: SHA-256 over the
  * canonical text with CRLF normalized to LF, CLI-managed preamble metadata
  * removed and trailing LFs stripped.
  *

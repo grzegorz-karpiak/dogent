@@ -81,7 +81,7 @@ export interface OpenCodeConfigClassifyOptions {
 export interface OpenCodeConfigClassifyResult {
   /** Present when the document shape is valid, even for ownership conflicts. */
   classification: OpenCodeConfigClassification | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 

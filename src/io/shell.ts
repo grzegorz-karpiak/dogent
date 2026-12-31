@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 
-/** Retained bytes per stream in the final verification report (spec §9.12). */
+/** Retained bytes per stream in the final verification report. */
 export const DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
 
 /** Grace period between the termination signal and the forced kill. */
@@ -106,10 +106,10 @@ function capture(captureState: StreamCapture, chunk: Buffer, limit: number): voi
 }
 
 /**
- * Runs the exact approved verification command through the platform shell
- * (spec §9.12): no second parser, both streams drained, per-stream retention
- * capped, UTF-8 decoded with replacement, timeout with process-tree
- * termination and an honest `terminationConfirmed` report.
+ * Runs the exact approved verification command through the platform shell:
+ * no second parser, both streams drained, per-stream retention capped, UTF-8
+ * decoded with replacement, timeout with process-tree termination and an
+ * honest `terminationConfirmed` report.
  */
 export function runShellCommand(
   options: ShellCommandOptions,

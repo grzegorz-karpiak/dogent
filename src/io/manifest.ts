@@ -620,7 +620,7 @@ export function validateProviderAssets(
 /**
  * Builds the complete canonical manifest of the currently installed package
  * for the selected target profile. Missing or inconsistent assets abort before
- * any project write (spec §9.3).
+ * any project write.
  */
 export function buildCurrentPackageManifest(
   options: BuildPackageManifestOptions,

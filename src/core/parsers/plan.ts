@@ -121,7 +121,7 @@ export interface PlanParseOptions {
 export interface PlanParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   plan: ParsedPlan | null;
-  /** Deterministic order: source line, then code (spec §7.3/§7.5). */
+  /** Deterministic order: source line, then code. */
   diagnostics: Diagnostic[];
 }
 
@@ -433,7 +433,7 @@ export function scanPlanPreambleMetadata(
 }
 
 /**
- * Shared PLAN grammar engine for active and archived documents (spec §7.3).
+ * Shared PLAN grammar engine for active and archived documents.
  *
  * The parser is pure and line-oriented: it never reads files or throws on
  * malformed input. The shared four-state lexical scanner decides which lines
@@ -1163,7 +1163,7 @@ export function parsePlanDocument(
 }
 
 /**
- * Parses and structurally validates an active `docs/PLAN.md` (spec §7.3).
+ * Parses and structurally validates an active `docs/PLAN.md`.
  */
 export function parseActivePlan(input: string, options: PlanParseOptions = {}): PlanParseResult {
   const result = parsePlanDocument(input, "active", options);

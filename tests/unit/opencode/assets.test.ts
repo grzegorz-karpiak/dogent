@@ -410,7 +410,7 @@ test("executor prompt and execute-plan skill carry resume-reconciliation guidanc
   }
 });
 
-test("managed AGENTS.md block scopes workflow/approval rules to Dōgent-managed agents only (S6b)", () => {
+test("managed AGENTS.md block scopes workflow/approval rules to Dōgent-managed agents only", () => {
   const path = "assets/templates/agents-md-block.md";
   const text = assetText(path).replace(/\s+/g, " ");
   for (const phrase of [

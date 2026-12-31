@@ -55,7 +55,7 @@ export interface ConfigParseOptions {
 export interface ConfigParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   config: ParsedConfig | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 
@@ -118,7 +118,7 @@ function isConfigTarget(value: unknown): value is ConfigTarget {
 /**
  * Parses and validates `dogent.config.json` as strict UTF-8 JSON.
  *
- * All keys shown in spec §6 are required; only `opencode.config` is
+ * All keys in the configuration schema are required; only `opencode.config` is
  * conditional on the selected target set. Schema failures are aggregated and
  * sorted canonically instead of throwing.
  */

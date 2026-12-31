@@ -68,7 +68,7 @@ export interface SkillPackManifestOptions {
 export interface SkillPackManifestResult {
   /** Present only when the manifest passed all validation. */
   manifest: ParsedSkillPackManifest | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 
@@ -100,7 +100,7 @@ export interface ParsedSkillPackSkill {
 export interface SkillPackSkillResult {
   /** Present only when the skill passed all validation. */
   skill: ParsedSkillPackSkill | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 

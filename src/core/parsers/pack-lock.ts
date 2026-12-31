@@ -139,7 +139,7 @@ export interface PackLockParseOptions {
 export interface PackLockParseResult {
   /** Present only when no error-severity diagnostic was emitted. */
   lock: PackLock | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 

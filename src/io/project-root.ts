@@ -79,7 +79,7 @@ function exists(path: string): boolean {
 }
 
 /**
- * Shared nearest-boundary root discovery for CLI and plugin (spec §9.1/§12.0).
+ * Shared nearest-boundary root discovery for CLI and plugin.
  *
  * Walks upward one real directory at a time and stops at the first directory
  * containing either permanent marker (or, when enabled, a recovery marker).

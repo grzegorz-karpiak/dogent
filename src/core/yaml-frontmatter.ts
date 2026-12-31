@@ -44,7 +44,7 @@ export type YamlFrontmatterResult =
 	| { ok: true; value: Record<string, unknown> }
 	| { ok: false; diagnostics: Diagnostic[] };
 
-/** The exact parser options pinned by spec §5/§6.5. */
+/** The exact parser options used for YAML frontmatter. */
 const PARSE_OPTIONS: ParseOptions & DocumentOptions & SchemaOptions = {
 	version: "1.2",
 	schema: "core",

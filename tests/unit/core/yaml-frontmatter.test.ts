@@ -17,8 +17,8 @@ interface Fixture {
 }
 
 /**
- * Mirrors the 57 fixtures of SPIKE §G.2. The three scalar-key cases that the
- * harness expected to reject are accepted here, per the §G.3 amendment.
+ * Mirrors the 57 YAML frontmatter fixture cases. The three scalar-key cases
+ * that the harness expected to reject are accepted here.
  */
 const FIXTURES: readonly Fixture[] = [
 	// valid
@@ -380,7 +380,7 @@ function failureCodes(result: YamlFrontmatterResult): string[] {
 }
 
 for (const fixture of FIXTURES) {
-	test(`SPIKE §G.2 ${fixture.name}`, () => {
+	test(`yaml frontmatter ${fixture.name}`, () => {
 		const result = parseYamlFrontmatter(fixture.yaml, {
 			requiredStringFields: fixture.fields,
 		});

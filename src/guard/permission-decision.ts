@@ -120,7 +120,7 @@ function normalizedResources(
 }
 
 /**
- * Pure alternative to the plugin permission hook (spec §12.0–§12.2).
+ * Pure alternative to the plugin permission hook.
  *
  * The evaluator is deny-only: it returns `null` (no override) or a `deny`
  * decision, never `allow`/`ask`, and never mutates the event. It scopes rules

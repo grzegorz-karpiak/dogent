@@ -55,7 +55,7 @@ function isRawDeviceWrite(resource: string): boolean {
 }
 
 /**
- * Classifies one shell resource against the fixed §12.6 hard-deny rules.
+ * Classifies one shell resource against the fixed hard-deny rules.
  * Matching is case-sensitive and anchored at the start of the resource, with
  * no shell parsing, path normalization or I/O.
  */

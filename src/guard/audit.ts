@@ -182,7 +182,7 @@ function validateRequestedModel(value: unknown): string {
 /**
  * Creates a sanitized audit record containing only the five base fields plus,
  * for model-authorization decisions only, the three strictly validated optional
- * fields (spec §12.3). Unknown input properties are ignored, so raw prompts,
+ * fields. Unknown input properties are ignored, so raw prompts,
  * shell commands, file contents, secrets and tool payloads can never be copied.
  */
 export function createAuditRecord(input: AuditRecordInput): AuditRecord {

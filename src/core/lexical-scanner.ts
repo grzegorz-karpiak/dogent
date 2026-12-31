@@ -131,7 +131,7 @@ function unclosedDiagnostic(
 }
 
 /**
- * Single-pass four-state lexical scanner for workflow Markdown (spec §7.5).
+ * Single-pass four-state lexical scanner for workflow Markdown.
  *
  * Exactly one state is active at a time and it carries across physical lines:
  * `normal` → `html-comment` on `<!--`, `normal` → `fenced-code` on a fence
@@ -163,7 +163,7 @@ export function scanWorkflowMarkdown(
     const text = physicalLines[index];
     const stateAtStart = open.state;
     // Indented-code handling applies only when the line starts in `normal`; an
-    // already active inline/fence state controls the line instead (spec §7.5).
+    // already active inline/fence state controls the line instead.
     const indentedCode = stateAtStart === "normal" && INDENTED_CODE.test(text);
     const spans: LexicalSpan[] = [];
 
@@ -220,7 +220,7 @@ export function scanWorkflowMarkdown(
         }
         if (indentedCode) {
           // On an indented line only comment openers are recognized; fence and
-          // inline-code openers are not (spec §7.5).
+          // inline-code openers are not.
           const comment = text.indexOf("<!--", position);
           if (comment === -1) {
             position = text.length;

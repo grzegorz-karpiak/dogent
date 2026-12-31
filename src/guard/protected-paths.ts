@@ -24,7 +24,7 @@ export const STATIC_PROTECTED_DIRECTORIES = [
   "docs/plans",
 ] as const;
 
-/** @deprecated Kept for compatibility; D-39 removed blanket skills-namespace denial. */
+/** @deprecated Kept for compatibility; blanket skills-namespace denial was removed. */
 export const SKILLS_NAMESPACE = ".opencode/skills";
 
 const USER_OWNED_LOCK_BLOCK_PATHS = new Set(["AGENTS.md", ".gitignore"]);
@@ -55,7 +55,7 @@ function addNormalized(target: Set<string>, value: string): void {
 /**
  * Builds the canonical protected-path set from static paths plus lock-derived
  * artifacts, managed blocks, managed config entries and pack-managed skills.
- * User-owned AGENTS.md/.gitignore managed blocks are excluded per D-39.
+ * User-owned AGENTS.md/.gitignore managed blocks are excluded.
  */
 export function buildProtectedPathSet(
   lock: Lockfile | null,

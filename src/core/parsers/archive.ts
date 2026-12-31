@@ -122,7 +122,7 @@ function makeReporter(diagnostics: Diagnostic[], severity: DiagnosticSeverity = 
 }
 
 /**
- * Parses and validates a completed archived PLAN (spec §7.3, §7.4).
+ * Parses and validates a completed archived PLAN.
  *
  * The section grammar is shared with the active PLAN parser; archived plans
  * additionally require `Status: done`, `ApprovedAt`, `ApprovedHash`,
@@ -191,7 +191,7 @@ export function parseArchivedPlan(
 
 /**
  * Validates the flat `docs/plans/` model supplied by a filesystem adapter
- * (spec §7.4). Every direct child must be a `<task-id>.md` file that parses as
+ * Every direct child must be a `<task-id>.md` file that parses as
  * a completed archived PLAN; subdirectories, other names and duplicates are
  * errors.
  */
@@ -256,7 +256,7 @@ export function parseArchiveDirectory(
 }
 
 /**
- * Checks archive/BACKLOG invariants (spec §7.4): every `[x]` task has one
+ * Checks archive/BACKLOG invariants: every `[x]` task has one
  * archive, and archives may pair only with `[x]` tasks in the active BACKLOG.
  * Archives absent from the active BACKLOG are valid prior-stage history.
  */

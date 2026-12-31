@@ -52,7 +52,7 @@ export interface ParsedProjectSkill {
 export interface ProjectSkillParseResult {
   /** Present only when the file passed all validation. */
   skill: ParsedProjectSkill | null;
-  /** Deterministic canonical order (spec §9.1). */
+  /** Deterministic canonical order. */
   diagnostics: Diagnostic[];
 }
 

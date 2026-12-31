@@ -104,7 +104,7 @@ test("pack boundaries: project skills preserved, core untouched, namespaced/disc
     const packLockClass = classifyProtectedPath("dogent.pack-lock.json", pset);
     assert.equal(packLockClass.denied, true);
 
-    // D-39: user-owned surfaces are not universally protected by the guard set.
+    // User-owned surfaces are not universally protected by the guard set.
     assert.equal(classifyProtectedPath("AGENTS.md", pset).denied, false);
     assert.equal(classifyProtectedPath(".gitignore", pset).denied, false);
     assert.equal(classifyProtectedPath(".opencode/skills/my-skill/SKILL.md", pset).denied, false);

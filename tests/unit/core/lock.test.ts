@@ -127,7 +127,7 @@ test("exposes a closed diagnostic-code list", () => {
   assert.equal(new Set(LOCK_DIAGNOSTIC_CODES).size, LOCK_DIAGNOSTIC_CODES.length);
 });
 
-test("parses the complete §6.4 lock model", () => {
+test("parses the complete v1 lock model", () => {
   const result = expectValid(validLock());
   assert.deepEqual(result.lock.targets, ["opencode", "agents-md"]);
   assert.equal(result.lock.artifacts.length, 5);

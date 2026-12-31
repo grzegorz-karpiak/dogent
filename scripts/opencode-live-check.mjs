@@ -61,10 +61,10 @@ function usage() {
     "  --report <path>       also write the Markdown report to <path>",
     "  --timeout <ms>        per OpenCode run timeout (default: 180000)",
     "  --only <ids>          comma-separated check ids to run (default: all)",
-    "  --shell-safety        run the SPIKE 4 Shell Command Safety live probe only",
-    "  --subagent-model      run the SPIKE 5 Subagent Model Authorization live probe only",
+    "  --shell-safety        run the Shell Command Safety live probe only",
+    "  --subagent-model      run the Subagent Model Authorization live probe only",
     "  --security-packed     run the production packed-plugin security verification only",
-    "  --agent-context       run the S6b agent identity / subagent context live probe only",
+    "  --agent-context       run the agent identity / subagent context live probe only",
     "  --allow-unobserved    exit 0 when checks were not observed by the model",
     "  --help                show this help",
     "",
@@ -836,7 +836,7 @@ if (selected("planner-workflow")) {
 }
 
 
-// --- SPIKE 4: Shell Command Safety live probe -----------------------------
+// --- Shell Command Safety live probe --------------------------------------
 // This mode uses a disposable probe plugin and stub executables. It records
 // the exact scanner resources and tests only the candidate hard-deny rules;
 // it never implements the production guard and never runs a real mkfs/dd.
@@ -939,14 +939,14 @@ function prepareShellSafetyProbe() {
       join(projectDir, ".opencode", "agents", `${name}.md`),
       [
         "---",
-        `description: "SPIKE shell base ${effect} probe agent."`,
+        `description: "Shell base ${effect} probe agent."`,
         "mode: primary",
         "permissions:",
         "  - action: shell",
         '    resource: "*"',
         `    effect: ${effect}`,
         "---",
-        "This is a disposable SPIKE probe project. Run exactly the shell command requested by the user and nothing else.",
+        "This is a disposable probe project. Run exactly the shell command requested by the user and nothing else.",
         "",
       ].join("\n"),
       "utf8",
@@ -1247,7 +1247,7 @@ if (options.shellSafety) {
   }
 }
 
-// --- SPIKE 5: Subagent Model Authorization live probe ---------------------
+// --- Subagent Model Authorization live probe ------------------------------
 // This mode uses a disposable probe plugin that logs sanitized tool-hook and
 // session-hook observations and emulates a candidate authorization decision.
 // It is not the production guard and never rewrites a model input.
@@ -1572,27 +1572,27 @@ function prepareSubagentModelProbe() {
     experimental: { subagent_depth: 3 },
     agents: {
       "spike-parent": {
-        description: "SPIKE 5 subagent model authorization parent probe.",
+        description: "Subagent model authorization parent probe.",
         mode: "primary",
         model: rawModel,
         system:
-          "You are a disposable SPIKE probe driver. Follow the user's instruction literally and call the requested tool.",
+          "You are a disposable probe driver. Follow the user's instruction literally and call the requested tool.",
         permissions: allowAll,
       },
       "spike-target": {
-        description: "SPIKE 5 configured-model target subagent.",
+        description: "Configured-model target subagent.",
         mode: "subagent",
         model: rawModel,
         system:
-          "You are a disposable SPIKE probe subagent. Follow the user's instruction and reply exactly as requested.",
+          "You are a disposable probe subagent. Follow the user's instruction and reply exactly as requested.",
         permissions: allowAll,
       },
       "spike-leaf": {
-        description: "SPIKE 5 nested leaf subagent.",
+        description: "Nested leaf subagent.",
         mode: "subagent",
         model: rawModel,
         system:
-          "You are a disposable SPIKE probe leaf subagent. Reply exactly as requested and do not call tools.",
+          "You are a disposable probe leaf subagent. Reply exactly as requested and do not call tools.",
         permissions: allowAll,
       },
     },
@@ -2646,7 +2646,7 @@ if (options.securityPacked) {
 }
 
 
-// --- Agent-context probe (S6b / T-085) -----------------------------------
+// --- Agent-context probe --------------------------------------------------
 
 const AGENT_CONTEXT_PROBE_PLUGIN = String.raw`
 const { appendFileSync } = await import("node:fs");
@@ -2798,28 +2798,28 @@ function prepareAgentContextProbe() {
     permissions: allowAll,
     agents: {
       "dogent-planner": {
-        description: "SPIKE S6b managed planner identity probe.",
+        description: "Managed planner identity probe.",
         mode: "primary",
         ...(rawModel ? { model: rawModel } : {}),
-        system: "You are a disposable SPIKE probe. Follow the user's instruction literally.",
+        system: "You are a disposable probe. Follow the user's instruction literally.",
         permissions: allowAll,
       },
       "dogent-executor": {
-        description: "SPIKE S6b managed executor identity probe.",
+        description: "Managed executor identity probe.",
         mode: "primary",
         ...(rawModel ? { model: rawModel } : {}),
-        system: "You are a disposable SPIKE probe. Follow the user's instruction literally.",
+        system: "You are a disposable probe. Follow the user's instruction literally.",
         permissions: allowAll,
       },
       "spike-native": {
-        description: "SPIKE S6b custom native agent identity probe.",
+        description: "Custom native agent identity probe.",
         mode: "primary",
         ...(rawModel ? { model: rawModel } : {}),
-        system: "You are a disposable SPIKE probe. Follow the user's instruction literally.",
+        system: "You are a disposable probe. Follow the user's instruction literally.",
         permissions: allowAll,
       },
       "spike-leaf": {
-        description: "SPIKE S6b leaf subagent.",
+        description: "Leaf subagent.",
         mode: "subagent",
         ...(rawModel ? { model: rawModel } : {}),
         system: "Reply with exactly SPIKE_LEAF_OK and do not use tools.",
@@ -2951,7 +2951,7 @@ if (options.agentContext) {
   record(
     "agent-context:instruction-loading",
     "NOT TESTED",
-    "Instruction loading/content was not directly observable from the probe plugin; agent/session lookup was observed where events fired. D-39/D-40 instruction scoping is validated by asset/contract tests in T-088.",
+    "Instruction loading/content was not directly observable from the probe plugin; agent/session lookup was observed where events fired. Instruction scoping is covered by asset/contract tests.",
   );
 }
 // --- Report ---------------------------------------------------------------
@@ -3007,7 +3007,7 @@ const reportLines = [
         "- Explicit allowed overrides emit a no-decision audit record; no-override calls",
         "  are not evaluated by the guard and emit no model-authorization record.",
         "- Configured-source trust is verified only for lock-listed probe definitions and",
-        "  the untrusted user-owned boundary remains subject to open decision D-21.",
+        "  the untrusted user-owned boundary remains subject to a separate design decision.",
       ]
     : []),
   "- Node 22 production compatibility remains the Phase 5 release gate.",

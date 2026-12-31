@@ -124,7 +124,7 @@ for (const parityCase of fixture.cases) {
   });
 }
 
-test("diagnostics are always in canonical §9.1 order", () => {
+test("diagnostics are always in canonical order", () => {
   const validCase = fixture.cases.find((item) => item.name === "valid-full-installation");
   assert.ok(validCase !== undefined);
   const result = validateProject({

@@ -88,7 +88,7 @@ test("exposes a closed diagnostic-code list", () => {
   assert.equal(new Set(CONFIG_DIAGNOSTIC_CODES).size, CONFIG_DIAGNOSTIC_CODES.length);
 });
 
-test("accepts the three exact §6 target profiles", () => {
+test("accepts the three exact target profiles", () => {
   assert.deepEqual(expectValid(bothConfig()).config, bothConfig());
   assert.deepEqual(expectValid(opencodeOnlyConfig()).config, opencodeOnlyConfig());
   assert.deepEqual(expectValid(agentsMdOnlyConfig()).config, agentsMdOnlyConfig());

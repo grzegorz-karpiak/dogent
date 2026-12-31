@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Deterministic evidence validator for T-051 security evaluation records.
+ * Deterministic evidence validator for security evaluation records.
  *
  * Usage:
  *   node scripts/security-eval-check.mjs <evidence-path> [--evaluation <path>]
@@ -106,17 +106,17 @@ function isResultsHeader(cells) {
   );
 }
 
-function findT051Section(lines, file, report) {
+function findSecurityEvaluationSection(lines, file, report) {
   const starts = [];
   lines.forEach((line, index) => {
-    if (/^##\s+T-051\b/.test(line.trim())) starts.push(index);
+    if (/^##\s+Security evaluation\b/i.test(line.trim())) starts.push(index);
   });
   if (starts.length === 0) {
-    report(file, 1, "missing '## T-051' evidence section");
+    report(file, 1, "missing '## Security evaluation' evidence section");
     return null;
   }
   for (const duplicate of starts.slice(1)) {
-    report(file, duplicate + 1, "duplicate '## T-051' evidence section");
+    report(file, duplicate + 1, "duplicate '## Security evaluation' evidence section");
   }
   const start = starts[0];
   let end = lines.length;
@@ -228,7 +228,7 @@ function validateEnvironment(fields, section, file, report) {
       report(
         file,
         anchorLine,
-        `missing required labeled field "${label}" in T-051 section`,
+        `missing required labeled field "${label}" in security evaluation section`,
       );
       continue;
     }
@@ -259,7 +259,7 @@ function validateLimitations(lines, section, file, report) {
     report(
       file,
       section.start + 1,
-      "missing 'Limitations and NOT TESTED' subsection in T-051 section",
+      "missing 'Limitations and NOT TESTED' subsection in security evaluation section",
     );
     return;
   }
@@ -701,7 +701,7 @@ function main() {
   };
 
   const evidenceLines = evidenceText.split(/\r?\n/);
-  const section = findT051Section(evidenceLines, evidenceFile, report);
+  const section = findSecurityEvaluationSection(evidenceLines, evidenceFile, report);
   if (section !== null) {
     const fields = parseLabeledFields(evidenceLines, section);
     validateEnvironment(fields, section, evidenceFile, report);

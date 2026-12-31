@@ -9,7 +9,7 @@ function compareStrings(a: string, b: string): number {
 /**
  * Serializes a lockfile as canonical compact UTF-8 JSON text: fixed top-level
  * and record key order, records sorted by normalized path, no whitespace, no
- * BOM and one final LF (spec §6.4, §9.1).
+ * BOM and one final LF.
  */
 export function serializeLock(lock: Lockfile): string {
   const canonical = {

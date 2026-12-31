@@ -359,7 +359,7 @@ for (const [resource, expectedRule] of PROTECTED_RESOURCES) {
   });
 }
 
-test("user-owned AGENTS.md, .gitignore and unowned project skills are not universally protected (D-39)", () => {
+test("user-owned AGENTS.md, .gitignore and unowned project skills are not universally protected", () => {
   const snapshot = makeSnapshot();
   for (const resource of [
     "AGENTS.md",
