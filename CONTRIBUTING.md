@@ -24,6 +24,19 @@ Thank you for wanting to contribute! This project welcomes improvements, bug fix
 5. **Ensure all checks pass** before submitting a pull request
 6. **Write a clear PR description** covering the title, change summary, checklist, and risk statement
 
+## Publishing
+
+Prerelease versions are published under the `beta` dist-tag by default via
+`publishConfig.tag`. `prepublishOnly` runs lint, typecheck, unit, and
+integration tests before any publish, and `prepack` builds the CLI and plugin
+bundles.
+
+```bash
+npm publish --access public
+```
+
+For a stable release, remove or update `publishConfig.tag` before publishing.
+
 ## Code Style
 
 - Use TypeScript with strict mode
